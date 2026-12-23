@@ -1,6 +1,7 @@
 """3B: too many plants. No space left for a Christmas tree, so the big pachira is wearing the lights."""
 import math, random
 from lib import *
+import people
 
 R = random.Random(3)
 CAMERA = dict(at=(0.25, -4.7, 1.62), look=(-0.02, 2.2, 1.2), lens=33)
@@ -89,6 +90,8 @@ def fairy_lights(name, pts, color, bulb=0.0075, every=0.085, strength=60, watts=
 
 
 def build():
+    # People first: their clothes settle by simulation, which is quicker in an empty scene
+    people.person(people.wren(), 'read', at=(-1.06, 3.6, 0.045), turn=0.06)
     trim = shell()
     door(trim)
     cream, sage, ink = (material('glaze', c, 0.18, Coat_Weight=0.6) for c in ((0.72, 0.62, 0.44), (0.16, 0.27, 0.2), (0.025, 0.06, 0.09)))

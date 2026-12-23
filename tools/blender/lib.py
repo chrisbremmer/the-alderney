@@ -14,14 +14,21 @@ W, D, H = 5.2, 4.4, 2.9
 GROUPS = []
 
 
-def reset(samples=160, size=(1600, 1000)):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    s = bpy.context.scene
+def use_gpu():
+    """GPU choice is a preference, not part of a saved scene, so set it in every session."""
     prefs = bpy.context.preferences.addons['cycles'].preferences
     prefs.compute_device_type = 'METAL'
     prefs.get_devices()
     for d in prefs.devices:
         d.use = d.type == 'METAL'
+    if not any(d.use for d in prefs.devices):
+        raise RuntimeError('No GPU found; a CPU render here would take many minutes')
+
+
+def reset(samples=160, size=(1600, 1000)):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    s = bpy.context.scene
+    use_gpu()
     s.render.engine = 'CYCLES'
     s.cycles.device = 'GPU'
     s.cycles.samples = samples
