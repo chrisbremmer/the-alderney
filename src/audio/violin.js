@@ -139,5 +139,5 @@ export function* perform(melody, sr) {
     }
     if ((c / STEP) % 6 === 5) yield;
   }
-  return trim(out, 0.5, sr, 0.01, 0.3);
+  return yield* trim(out, 0.5, sr, 0.01, 0.3);
 }

@@ -48,7 +48,7 @@ export function* murmur(text, pitch, seconds, sr) {
       const h = air(), x = throat.low(saw + 0.22 * h) * amp;
       out[c + j] = floor.high(forms[0].band(x) + 0.42 * forms[1].band(x) + 0.16 * forms[2].band(x) + 0.12 * x) + 0.05 * hiss * teeth.band(h);
     }
-    if ((c / 48) % 16 === 15) yield;
+    if ((c / 48) % 8 === 7) yield;
   }
-  return trim(out, 0.5, sr, 0.01, 0.06);
+  return yield* trim(out, 0.5, sr, 0.01, 0.06);
 }

@@ -29,15 +29,15 @@ const STAIR_GLOW = V(0.05, 0.04, 0.028), STREET_GLOW = V(0.03, 0.026, 0.03), NIG
 export async function createWorld({ canvas, sim, story, base = '.', tall = false, onProgress = () => {} }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.keepFrames });
   const post = new Post(renderer), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.08, 220);
-  camera.up.set(0, 0, 1);
+  camera.up.set(0, 0, 1); renderer.setClearColor(0x05070d, 1);
   let done = 0; const ids = story.apartments.map((a) => a.id), who = Object.keys(story.people), total = 1 + ids.length + who.length;
   const step = (x) => { onProgress(++done / total); return x; };
 
-  const street = step(await loadPlate(`${base}/rooms/street${tall ? '-tall' : ''}`, { reachable: false, grid: tall ? [300, 600] : [480, 300] }));
+  const street = step(await loadPlate(`${base}/rooms/street${tall ? '-tall' : ''}`, { reachable: false, grid: [160, 160], shape: 'street' }));
   street.mesh.renderOrder = 5; scene.add(street.mesh);
   const rooms = new Map(), cast = new Map(), nearRooms = new Map(), nearCast = new Map();
   const addRoom = async (id, near) => {
-    const p = await loadPlate(`${base}/rooms/${story.apartments.find((a) => a.id === id).plate ?? id}${near ? '' : '/far'}`, { box: ROOM_BOX, grid: near ? [360, 225] : [90, 56] });
+    const p = await loadPlate(`${base}/rooms/${story.apartments.find((a) => a.id === id).plate ?? id}${near ? '' : '/far'}`, { box: ROOM_BOX, grid: near ? [360, 225] : [32, 32], shape: near ? 'relief' : 'box' });
     p.mesh.position.copy(originOf(id)); p.mesh.visible = false; scene.add(p.mesh); return p;
   };
   const addPerson = async (n, near) => { const p = await loadPerson(`${base}/people`, story.people[n].model ?? n, near ? '' : '-far'); p.mesh.visible = false; scene.add(p.mesh); return p; };
@@ -97,7 +97,7 @@ export async function createWorld({ canvas, sim, story, base = '.', tall = false
   function draw({ t, id = null, k = 0, sway = [0, 0], pan = 0, flow = 0, grade = {} }) {
     aim(id, k, sway, pan);
     const power = mains(t), lean = id ? smooth((k - 0.35) / 0.5) : 0;
-    street.light({ moon: 1, street: power, stairs: power, timers: power, rooms: power });
+    street.light({ moon: 0.42 + 0.58 * power, street: power, stairs: power, timers: power, rooms: power });
     const g = street.uniforms;
     g.gap.value = lean; if (id) { const o = originOf(id); g.gapLow.value.set(o.x - 2.16, -1.2, o.z + 0.3); g.gapHigh.value.set(o.x + 2.16, 0.2, o.z + 2.66); }
     const near = id && k > 0.02 ? want(nearRooms, id, () => addRoom(id, true), 3) : null;

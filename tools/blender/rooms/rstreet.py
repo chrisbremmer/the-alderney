@@ -7,7 +7,7 @@ from mathutils import Vector, noise
 from lib import *
 import lib
 
-DEPTH = (15.0, 140.0)
+DEPTH = (15.0, 170.0)
 CAMERA = dict(at=(0, -74, 18.5), look=(0, 0, 16.6), lens=38.5)
 W, STAIR, GAP, FH, LOBBY = 5.2, 3.4, 0.3, 3.3, 4.2
 COLS = ['A', 'B', 'stairs', 'C', 'D', 'E']
@@ -343,7 +343,7 @@ def outside(snow, iron, rng):
             for j in range(m_ + 1):
                 px, py = x - L + 2 * L * i / n, -7.4 - 1.0 + 2.0 * j / m_
                 hit = tree.ray_cast(Vector((px, py, 4)), Vector((0, 0, -1)))
-                up = hit[1] is not None and abs(hit[1].z) > 0.35
+                up = hit[1] is not None and abs(hit[1].z) > 0.62
                 ok.append(up); vv.append((px, py, (hit[0].z if up else 0.3) + 0.075 + 0.03 * noise.noise((px * 3, py * 3, x))))
         w_ = m_ + 1
         ff = [(i * w_ + j, (i + 1) * w_ + j, (i + 1) * w_ + j + 1, i * w_ + j + 1) for i in range(n) for j in range(m_)]
@@ -421,6 +421,6 @@ def city(rng, snow, iron):
     no.inputs['Scale'].default_value, no.inputs['Detail'].default_value = 0.035, 6
     ad = n.new('ShaderNodeMath'); ad.operation = 'MULTIPLY_ADD'; l.new(no.outputs[0], ad.inputs[0]); ad.inputs[1].default_value = 0.7; l.new(mr.outputs[0], ad.inputs[2])
     sb = n.new('ShaderNodeMath'); sb.operation = 'SUBTRACT'; l.new(ad.outputs[0], sb.inputs[0]); sb.inputs[1].default_value = 0.35; sb.use_clamp = True
-    l.new(co.outputs['Object'], no.inputs['Vector']); l.new(sb.outputs[0], mixc.inputs['Factor']); l.new(mixc.outputs['Result'], e.inputs[0]); e.inputs[1].default_value = 1.0
+    l.new(co.outputs['Object'], no.inputs['Vector']); l.new(sb.outputs[0], mixc.inputs['Factor']); l.new(mixc.outputs['Result'], e.inputs[0]); e.inputs[1].default_value = 0.26
     l.new(e.outputs[0], n['Material Output'].inputs[0])
     mesh('cloud', [(-140, 78, -5), (140, 78, -5), (140, 78, 110), (-140, 78, 110)], [(0, 1, 2, 3)], m).lightgroup = 'moon'

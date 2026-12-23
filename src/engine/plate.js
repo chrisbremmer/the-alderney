@@ -2,21 +2,29 @@
 // has real depth. Light adds up, so any mix of lamps is still exact.
 import * as THREE from 'three';
 
-const vertex = /* glsl */ `
-uniform sampler2D depthMap; uniform vec2 range, focal, texel; uniform mat4 roomCam; varying vec2 u; varying vec3 vW; float z;
+// Up close a room is a relief, pushed out by its depth. From elsewhere, relief tears where
+// near meets far, so those pictures are thrown onto plain surfaces instead: a room onto its
+// walls, the street onto the facade and ground (layer 0) and onto the skyline (layer 1).
+const SHAPES = {
+  relief: 'z = at(uv);',
+  box: `vec3 o = roomCam[3].xyz, r = mat3(roomCam) * d; vec3 a = (vec3(-2.6, -9., 0.) - o) / r, b = (vec3(2.6, 4.4, 2.9) - o) / r, f = max(a, b); z = min(f.x, min(f.y, f.z));`,
+  street: `vec3 o = roomCam[3].xyz, r = mat3(roomCam) * d; float wall = (-.5 - o.y) / r.y, ground = r.z < 0. ? -o.z / r.z : 1e4; z = layer > .5 ? (50. - o.y) / r.y : min(wall, ground);`,
+};
+const vertex = (shape) => /* glsl */ `
+uniform sampler2D depthMap; uniform vec2 range, focal, texel; uniform mat4 roomCam; uniform float layer; varying vec2 u; varying vec3 vW; float z;
 float at(vec2 p) { vec2 d = texture2D(depthMap, p).rg * 255.; return range.x + (d.r * 256. + d.g) / 65535. * (range.y - range.x); }
 void main() {
-  u = uv; z = at(uv);
-  vec3 p = vec3((uv - .5) * 2. / focal * z, -z);
+  u = uv; vec3 d = vec3((uv - .5) * 2. / focal, -1.); ${SHAPES[shape]}
+  vec3 p = d * z;
   vec4 w = roomCam * vec4(p, 1.); vW = w.xyz;
   gl_Position = projectionMatrix * modelViewMatrix * w;
 }`;
 const CAPS = 12;
 export const DYN = 4;
 // People block each lamp's light with soft capsule shadows, and darken what they touch.
-const fragment = (n, lamps) => /* glsl */ `
+const fragment = (n, lamps, street) => /* glsl */ `
 varying vec2 u; varying vec3 vW; uniform sampler2D ${Array.from({ length: n }, (_, i) => `l${i}`).join(', ')}, depthMap; uniform vec3 gain[${n}];
-uniform vec2 range, focal; uniform mat4 roomCam, viewProj, modelM; uniform sampler2D albedo; uniform vec3 dynAt[${DYN}], dynColor[${DYN}], dynDir[${DYN}]; uniform float dynCone[${DYN}]; uniform int dyn; uniform vec3 low, high, gapLow, gapHigh; uniform float gap; uniform vec4 capA[${CAPS}], capB[${CAPS}]; uniform int caps;
+uniform vec2 range, focal; uniform float layer; uniform mat4 roomCam, viewProj, modelM; uniform sampler2D albedo; uniform vec3 dynAt[${DYN}], dynColor[${DYN}], dynDir[${DYN}]; uniform float dynCone[${DYN}]; uniform int dyn; uniform vec3 low, high, gapLow, gapHigh; uniform float gap; uniform vec4 capA[${CAPS}], capB[${CAPS}]; uniform int caps;
 float shade(vec3 p, vec3 l) {
   vec3 d = l - p; float len = length(d), lit = 1.; d /= len;
   for (int i = 0; i < ${CAPS}; i++) { if (i >= caps) break;
@@ -36,8 +44,11 @@ float touch(vec3 p) { float o = 1.;
   return o; }
 void main() {
   vec2 dd = texture2D(depthMap, u).rg * 255.; float z = range.x + (dd.r * 256. + dd.g) / 65535. * (range.y - range.x);
-  if (z > range.y * .9995) discard; // a hole: something else shows through
-  vec3 w = (roomCam * vec4((u - .5) * 2. / focal * z, -z, 1.)).xyz; vec4 clip = viewProj * vec4(w, 1.);
+  bool none = z > range.y * .9995; vec3 w = (roomCam * vec4((u - .5) * 2. / focal * z, -z, 1.)).xyz;
+  ${street ? `// Nothing behind the building's face is an open window; nothing beyond it is sky
+  vec3 o = roomCam[3].xyz, f = o + (w - o) * ((-.5 - o.y) / (w.y - o.y));
+  if (none && abs(f.x) < 15.75 && f.z > 0. && f.z < 30.6) discard;
+  if ((w.y > 14.) != (layer > .5)) discard;` : 'if (none) discard;'} vec4 clip = viewProj * vec4(w, 1.);
   if (any(lessThan(w, low)) || any(greaterThan(w, high))) discard;
   // The window being looked through melts away
   if (gap > 0. && all(greaterThan(w, gapLow)) && all(lessThan(w, gapHigh)) && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) < gap) discard;
@@ -57,7 +68,7 @@ const load = (url) => new Promise((ok, no) => new THREE.TextureLoader().load(url
   t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; ok(t);
 }, undefined, () => no(new Error(`Could not load ${url}`))));
 
-export async function loadPlate(base, { box = [[-999, -999, -999], [999, 999, 999]], grid = [480, 300], reachable = true } = {}) {
+export async function loadPlate(base, { box = [[-999, -999, -999], [999, 999, 999]], grid = [480, 300], reachable = true, shape = 'relief' } = {}) {
   const r = await fetch(`${base}/room.json`);
   if (!r.ok) throw new Error(`Could not load ${base}/room.json`);
   const info = await r.json(), names = Object.keys(info.layers), [w, h] = info.size;
@@ -77,14 +88,18 @@ export async function loadPlate(base, { box = [[-999, -999, -999], [999, 999, 99
   const uniforms = {
     depthMap: { value: depth }, range: { value: new THREE.Vector2(...info.depth) }, texel: { value: new THREE.Vector2(1 / w, 1 / h) },
     focal: { value: new THREE.Vector2(info.camera.fx, info.camera.fy) }, roomCam: { value: cam },
-    low: { value: new THREE.Vector3(...box[0]) }, high: { value: new THREE.Vector3(...box[1]) }, gap: { value: 0 }, gapLow: { value: new THREE.Vector3() }, gapHigh: { value: new THREE.Vector3() },
+    layer: { value: 0 }, low: { value: new THREE.Vector3(...box[0]) }, high: { value: new THREE.Vector3(...box[1]) }, gap: { value: 0 }, gapLow: { value: new THREE.Vector3() }, gapHigh: { value: new THREE.Vector3() },
     dyn: { value: 0 }, dynAt: { value: Array.from({ length: DYN }, () => new THREE.Vector3()) }, dynColor: { value: Array.from({ length: DYN }, () => new THREE.Vector3()) }, dynDir: { value: Array.from({ length: DYN }, () => new THREE.Vector3(0, 0, -1)) }, dynCone: { value: new Array(DYN).fill(0) }, albedo: { value: albedo }, modelM: { value: new THREE.Matrix4() },
     viewProj: { value: new THREE.Matrix4() }, caps: { value: 0 }, capA: { value: Array.from({ length: CAPS }, () => new THREE.Vector4()) }, capB: { value: Array.from({ length: CAPS }, () => new THREE.Vector4()) },
     gain: { value: names.map(() => new THREE.Vector3(1, 1, 1)) },
   };
   maps.forEach((t, i) => { uniforms[`l${i}`] = { value: t }; });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, ...grid), new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment(names.length, byLayer), uniforms }));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, ...grid), new THREE.ShaderMaterial({ vertexShader: vertex(shape), fragmentShader: fragment(names.length, byLayer, shape === 'street'), uniforms }));
   mesh.frustumCulled = false;
+  if (shape === 'street') {
+    const sky = new THREE.Mesh(mesh.geometry, new THREE.ShaderMaterial({ vertexShader: mesh.material.vertexShader, fragmentShader: mesh.material.fragmentShader, uniforms: { ...uniforms, layer: { value: 1 } } }));
+    sky.frustumCulled = false; mesh.add(sky);
+  }
   const camera = new THREE.PerspectiveCamera((2 * Math.atan(1 / info.camera.fy) * 180) / Math.PI, w / h, 0.05, 40);
   const sync = (cam2 = camera) => { cam2.updateMatrixWorld(); mesh.updateWorldMatrix(true, false); uniforms.modelM.value.copy(mesh.matrixWorld); uniforms.viewProj.value.multiplyMatrices(cam2.projectionMatrix, cam2.matrixWorldInverse).multiply(mesh.matrixWorld); };
   const aim = (sx = 0, sy = 0) => {

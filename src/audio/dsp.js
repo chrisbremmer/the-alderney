@@ -46,6 +46,10 @@ export function* fill(n, fn) {
 }
 export function finish(job) { let r; do r = job.next(); while (!r.done); return r.value; }
 
+// Sine of a phase counted in turns. A table, because the long renders ask for it by the million.
+const TABLE = Float32Array.from({ length: 8193 }, (_, i) => Math.sin((i / 8192) * TAU));
+export const sine = (turns) => { const x = (turns - Math.floor(turns)) * 8192, i = x | 0; return TABLE[i] + (TABLE[i + 1] - TABLE[i]) * (x - i); };
+
 // Folds the last stretch of a sound over its start, so it can loop without a seam.
 export function seamless(x, fade) {
   const n = x.length - fade, out = x.slice(0, n);
@@ -53,16 +57,17 @@ export function seamless(x, fade) {
   return out;
 }
 // Eases both ends to nothing and sets the loudest sample.
-export function trim(x, peak, sr, a = 0.002, z = 0.02) {
-  let m = 1e-9; for (const v of x) m = Math.max(m, Math.abs(v));
-  const n = x.length, i1 = Math.max(1, a * sr), i2 = Math.max(1, z * sr);
-  for (let i = 0; i < n; i++) x[i] *= (peak / m) * smooth(i / i1) * smooth((n - 1 - i) / i2);
+export function* trim(x, peak, sr, a = 0.002, z = 0.02) {
+  const n = x.length; let m = 1e-9;
+  for (let i = 0; i < n; i++) { const v = Math.abs(x[i]); if (v > m) m = v; if ((i & 65535) === 65535) yield; }
+  const i1 = Math.max(1, a * sr), i2 = Math.max(1, z * sr);
+  for (let i = 0; i < n; i++) { x[i] *= (peak / m) * (i < i1 ? smooth(i / i1) : 1) * (n - 1 - i < i2 ? smooth((n - 1 - i) / i2) : 1); if ((i & 65535) === 65535) yield; }
   return x;
 }
 // Sets the average level instead, for sounds that go on.
-export function level(x, rms) {
-  let s = 0; for (const v of x) s += v * v;
+export function* level(x, rms) {
+  let s = 0; for (let i = 0; i < x.length; i++) { s += x[i] * x[i]; if ((i & 65535) === 65535) yield; }
   const g = rms / Math.sqrt(s / x.length + 1e-18);
-  for (let i = 0; i < x.length; i++) x[i] *= g;
+  for (let i = 0; i < x.length; i++) { x[i] *= g; if ((i & 65535) === 65535) yield; }
   return x;
 }

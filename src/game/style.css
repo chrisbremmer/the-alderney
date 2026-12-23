@@ -6,7 +6,7 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; o
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--lamp); outline-offset: 4px; border-radius: 3px; }
 .fade { transition: opacity .9s; } .off { opacity: 0 !important; pointer-events: none !important; }
-#title { position: fixed; inset: 0; display: grid; place-items: end start; padding: max(5vh, 28px) max(5vw, 24px); background: linear-gradient(to top, rgba(4, 6, 11, .78), rgba(4, 6, 11, 0) 46%); cursor: pointer; text-align: left; width: 100%; }
+#title { position: fixed; inset: 0; display: grid; place-items: end start; padding: max(5vh, 28px) max(5vw, 24px); background: linear-gradient(to top, rgba(4, 6, 11, .62), rgba(4, 6, 11, 0) 40%); cursor: pointer; text-align: left; width: 100%; }
 #title h1 { font-weight: 400; font-size: clamp(44px, 8.4vw, 118px); line-height: .95; letter-spacing: -.02em; text-wrap: balance; }
 #title p { margin-top: 14px; color: var(--dim); font-size: clamp(16px, 1.6vw, 21px); min-height: 1.5em; }
 #caption { position: fixed; left: 50%; bottom: 118px; transform: translateX(-50%); width: min(92vw, 760px); text-align: center; font-size: clamp(18px, 2vw, 25px); line-height: 1.35; text-shadow: 0 1px 2px #000, 0 0 18px rgba(0, 0, 0, .85); pointer-events: none; text-wrap: balance; }
@@ -31,6 +31,6 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--lamp);
 .pins { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 26px 20px; margin-top: 26px; } .pins figure img { width: 100%; display: block; aspect-ratio: 16 / 10; object-fit: cover; cursor: pointer; } .pins figcaption { font-size: 16px; margin-top: 8px; } .pins small { color: var(--dim); font-size: 15px; display: block; } .pins .drop { color: var(--dim); font-size: 15px; text-decoration: underline; min-height: 32px; }
 .pick { display: flex; flex-wrap: wrap; gap: 8px; } .pick button { padding: 9px 15px; border: 1px solid rgba(243, 233, 216, .3); font-size: 17px; text-align: left; } .pick button[aria-pressed=true] { background: var(--lamp); color: #1a1208; border-color: var(--lamp); }
 .go { margin-top: 34px; padding: 13px 26px; background: var(--ink); color: #14110c; font-size: 19px; } .go:disabled { opacity: .35; cursor: default; } #verdict { margin-top: 18px; color: var(--ink); min-height: 1.5em; font-size: 19px; }
-#skip { position: fixed; right: max(5vw, 20px); bottom: 24px; min-height: 44px; color: var(--dim); }
+#skip.off { transition: none; } #skip { position: fixed; right: max(5vw, 20px); bottom: 24px; min-height: 44px; color: var(--dim); }
 @media (max-width: 720px) { #bar { grid-template-columns: 1fr auto; gap: 0 10px; } #track { grid-column: 1 / -1; order: 3; } #clock { font-size: 27px; } #caption { bottom: 138px; } #tools button { padding: 0 6px; } }
 @media (prefers-reduced-motion: reduce) { .fade { transition-duration: .01s; } }
