@@ -10,16 +10,14 @@ void main() { vec3 s = vec3(0.); float w = 0.;
 const UP = `varying vec2 u; uniform sampler2D src, base; uniform vec2 px;
 void main() { vec3 s = vec3(0.); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture2D(src, u + vec2(x, y) * px).rgb * (2. - abs(float(x))) * (2. - abs(float(y)));
   gl_FragColor = vec4(texture2D(base, u).rgb + s / 16., 1.); }`;
-const FINAL = `varying vec2 u; uniform sampler2D src, glow; uniform float exposure, bloom, vignette, grain, seed;
+const FINAL = `#include <tonemapping_pars_fragment>
+varying vec2 u; uniform sampler2D src, glow; uniform float exposure, bloom, vignette, grain, seed;
 float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + seed) * 43758.5453); }
-vec3 film(vec3 x) { return (x * (2.51 * x + .06)) / (x * (2.43 * x + .59) + .14); }
 void main() {
   vec3 c = (texture2D(src, u).rgb + texture2D(glow, u).rgb * bloom) * exposure;
-  // Strong single-colour light bleeds towards white instead of clipping to neon.
-  float l = dot(c, vec3(.2126, .7152, .0722));
-  c = mix(c, vec3(l), .13 + .2 * smoothstep(.4, 3., max(max(c.r, c.g), c.b)));
-  c = mix(film(c), vec3(film(vec3(l))), .06);
-  c += vec3(.006, .009, .018) * (1. - c);
+  // The same AgX response the rooms were graded with in Blender, plus its contrast look.
+  c = AgXToneMapping(c);
+  c = pow(max(c, 0.), vec3(1.12)); c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, 1.12);
   vec2 q = u - .5; c *= 1. - vignette * smoothstep(.12, .62, dot(q, q) * 1.6);
   c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, c));
   gl_FragColor = vec4(c + (h(gl_FragCoord.xy) - .5) * grain, 1.); }`;
@@ -36,7 +34,7 @@ export class Post {
     const U = (value) => ({ value });
     this.mDown = mat(DOWN, { src: U(null), px: U(new THREE.Vector2()), cut: U(0) });
     this.mUp = mat(UP, { src: U(null), base: U(null), px: U(new THREE.Vector2()) });
-    this.mFinal = mat(FINAL, { src: U(null), glow: U(null), exposure: U(1.25), bloom: U(0.3), vignette: U(0.4), grain: U(0.018), seed: U(0) });
+    this.mFinal = mat(FINAL, { src: U(null), glow: U(null), toneMappingExposure: U(1), exposure: U(1.87), bloom: U(0.05), vignette: U(0.3), grain: U(0.014), seed: U(0) });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mFinal);
     this.quad.frustumCulled = false;
     this.scene = new THREE.Scene(); this.scene.add(this.quad); this.cam = new THREE.Camera();
