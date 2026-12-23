@@ -9,3 +9,5 @@ node_modules/
 # Blender, downloaded assets and render caches
 /.local/
 __pycache__/
+/dist/
+/dist-offline/
