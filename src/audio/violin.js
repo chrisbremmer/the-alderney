@@ -38,7 +38,7 @@ export function phrase(melody) {
     p.forEach((n, i) => {
       const was = p[i - 1], u = (n.beat - t0) / len, arch = u < peak ? smooth(u / peak) : 1 - 0.75 * smooth((u - peak) / (1 - peak));
       n.at = time(n.beat); n.end = time(n.beat + n.beats); n.dur = n.end - n.at;
-      n.loud = 0.42 + 0.34 * arch + 0.2 * ((n.m - lowest) / span) - (pi === phrases.length - 1 ? 0.12 * u : 0);
+      n.loud = 0.36 + 0.42 * arch + 0.2 * ((n.m - lowest) / span) - (pi === phrases.length - 1 ? 0.12 * u : 0);
       n.first = !i; n.last = i === p.length - 1; n.final = n.last && pi === phrases.length - 1;
       n.bow = !i || was.m === n.m || bow + n.beats > 3.01; bow = n.bow ? n.beats : bow + n.beats;
       const jump = was ? Math.abs(n.m - was.m) : 0;
@@ -117,7 +117,7 @@ export function* perform(melody, sr) {
     if (into < 0 || left < 0) force = 0;
     const bite = a.bow && into >= 0 ? Math.exp(-into / (a.first ? 0.06 : 0.035)) : 0;
     const toBright = clamp(force * 0.95 + 0.07 * Math.sin(vibPhase) * vib - 0.12), toGrit = 0.05 + 0.16 * bite + 0.05 * (1 - force);
-    const toAmp = force ** 1.35 * (even.get(a.m) ?? 1), k = 1 / STEP, amp0 = amp, pitch0 = pitch, grit0 = grit, end = Math.min(STEP, n - c);
+    const toAmp = force ** 1.6 * (even.get(a.m) ?? 1), k = 1 / STEP, amp0 = amp, pitch0 = pitch, grit0 = grit, end = Math.min(STEP, n - c);
     bright += (toBright - bright) * 0.12; round1.set(corner(bright));
     // Hold the last pitch while the bow is off, so nothing slides in silence
     if (force > 0) pitch = target;
