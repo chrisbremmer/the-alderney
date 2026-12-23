@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 
-const SLOTS = 3;
+const SLOTS = 2;
 const LOCKS = path.join(os.tmpdir(), 'the-alderney-browser-slots');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
