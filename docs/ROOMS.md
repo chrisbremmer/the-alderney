@@ -30,6 +30,7 @@ The last list holds points to walk through between the spot and the aisle.
 **Commands**
 
     node tools/blender.mjs --limit 60 tools/blender/room.py <ID> check     # does it build?
+    node tools/blender.mjs --limit 90 tools/blender/room.py <ID> spots     # can people walk to every spot?
     node tools/blender.mjs --limit 100 tools/blender/room.py <ID> draft    # shots/tmp/<ID>-draft.png
     node tools/blender.mjs --limit 900 tools/blender/room.py <ID> layers   # the browser's version
 

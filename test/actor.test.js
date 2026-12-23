@@ -5,7 +5,7 @@ import { createSim } from '../src/engine/sim.js';
 
 const story = {
   people: { wren: { name: 'Wren', home: '3B' } },
-  spots: { '3B': { sofa: [-1.06, -3.6, 0.06, 'seat', [[0.45, -2.95]]], plants: [-1.7, -1.6, -1.9], aisle: -1.9 } },
+  spots: { '3B': { sofa: [-1.06, -3.6, 0.06, 'seat', [[0.45, -2.95]]], plants: [-1.7, -1.6, -1.9], aisle: -1.5 } },
   tracks: { wren: [{ t: '6:00', at: '3B.sofa', do: 'read' }, { t: '6:01', at: '3B.plants', do: 'water' }, { t: '6:02', at: '3B.sofa', do: 'read' }] },
 };
 const sim = createSim(story);

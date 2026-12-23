@@ -33,7 +33,7 @@ try {
     await page.waitForFunction(() => window.ready);
     console.log('layers', (await page.evaluate((i) => window.open3(i), id)).join(', '));
     console.log('bones', (await page.evaluate(() => window.enter('wren'))).length);
-    const problems = await page.evaluate((s) => window.story(s), { people: { wren: { name: 'Wren', home: '3B' } }, spots: { '3B': { sofa: [-1.06, -3.6, 0.06, 'seat', [[0.45, -2.95]]], plants: [-1.7, -1.6, -1.9], aisle: -1.9 } },
+    const problems = await page.evaluate((s) => window.story(s), { people: { wren: { name: 'Wren', home: '3B' } }, spots: { '3B': { sofa: [-1.06, -3.6, 0.06, 'seat', [[0.45, -2.95]]], plants: [-1.7, -1.6, -1.9], aisle: -1.5 } },
       tracks: { wren: [{ t: '6:00', at: '3B.sofa', do: 'read' }, { t: '6:01', at: '3B.plants', do: 'water' }, { t: '6:02', at: '3B.sofa', do: 'read' }] } });
     if (problems.length) console.log('PROBLEMS', problems);
     for (const [name, o] of shots.filter(([n]) => (only ? n.startsWith(only) : !/^(test|clock)/.test(n)))) {

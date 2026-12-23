@@ -45,7 +45,8 @@ await pool(todo, async (f) => {
     const data = Buffer.from(await r.arrayBuffer());
     if (createHash('md5').update(data).digest('hex') !== f.md5) throw new Error('checksum mismatch');
     fs.mkdirSync(path.dirname(f.to), { recursive: true });
-    fs.writeFileSync(f.to, data);
+    // Several builders may fetch the same asset at once, so each file appears whole or not at all
+    const part = `${f.to}.${process.pid}.part`; fs.writeFileSync(part, data); fs.renameSync(part, f.to);
   } catch (e) { problems.push(`${path.basename(f.to)}: ${e.message}`); }
 });
 console.log(problems.length ? `PROBLEMS\n${problems.join('\n')}` : 'All files present and verified', `(${(used(store) / 1e6).toFixed(0)} MB stored)`);

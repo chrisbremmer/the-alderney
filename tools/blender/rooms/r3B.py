@@ -52,7 +52,7 @@ def build(cast=True):
     sofa = place('Sofa_01', (-1.0, 3.72, 0), 0.0, 1.13)[0]
     place('throw_pillows_01', (-1.52, 3.62, 0.47), 0.25, 0.72, pick=1)
     place('modern_coffee_table_01', (-0.85, 2.2, 0.015), math.pi / 2, 0.86)
-    place('mid_century_lounge_chair', (0.78, 2.3, 0), -0.75, 0.84)
+    place('mid_century_lounge_chair', (1.42, 2.2, 0), -0.85, 0.84)
     knit = scanned('caban', 0.35, tint=(0.62, 0.36, 0.12), sat=0.75)
     v, f, nx, ny = [], [], 40, 60
     for j in range(ny + 1):  # a throw over the arm of the sofa
