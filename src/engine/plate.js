@@ -3,19 +3,43 @@
 import * as THREE from 'three';
 
 const vertex = /* glsl */ `
-uniform sampler2D depthMap; uniform vec2 range, focal, texel; uniform mat4 roomCam; varying vec2 u; varying float z;
+uniform sampler2D depthMap; uniform vec2 range, focal, texel; uniform mat4 roomCam; varying vec2 u; varying vec3 vW; float z;
 float at(vec2 p) { vec2 d = texture2D(depthMap, p).rg * 255.; return range.x + (d.r * 256. + d.g) / 65535. * (range.y - range.x); }
 void main() {
   u = uv; z = at(uv);
   vec3 p = vec3((uv - .5) * 2. / focal * z, -z);
-  gl_Position = projectionMatrix * viewMatrix * roomCam * vec4(p, 1.);
+  vec4 w = roomCam * vec4(p, 1.); vW = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
 }`;
-const fragment = (n) => /* glsl */ `
-varying vec2 u; uniform sampler2D ${Array.from({ length: n }, (_, i) => `l${i}`).join(', ')}; uniform vec3 gain[${n}];
+const CAPS = 12;
+// People block each lamp's light with soft capsule shadows, and darken what they touch.
+const fragment = (n, lamps) => /* glsl */ `
+varying vec2 u; varying vec3 vW; uniform sampler2D ${Array.from({ length: n }, (_, i) => `l${i}`).join(', ')}, depthMap; uniform vec3 gain[${n}];
+uniform vec2 range, focal; uniform mat4 roomCam, viewProj; uniform vec4 capA[${CAPS}], capB[${CAPS}]; uniform int caps;
+float shade(vec3 p, vec3 l) {
+  vec3 d = l - p; float len = length(d), lit = 1.; d /= len;
+  for (int i = 0; i < ${CAPS}; i++) { if (i >= caps) break;
+    vec3 a = capA[i].xyz, ab = capB[i].xyz - a, ao = p - a; float r = capA[i].w;
+    // Closest approach between the ray to the lamp and the capsule's spine
+    float bb = dot(ab, ab), bd = dot(ab, d), t1 = dot(ab, ao), t0 = dot(d, ao), den = max(bb - bd * bd, 1e-4);
+    float k = clamp((t1 - bd * t0) / den, 0., 1.), s = clamp(dot(a + ab * k - p, d), 0., len);
+    k = clamp(dot(p + d * s - a, ab) / max(bb, 1e-4), 0., 1.);
+    float gap = length(p + d * s - a - ab * k) - r, soft = .03 + .11 * s;
+    lit *= mix(1., smoothstep(-soft * .7, soft, gap), smoothstep(.0, .12, s));
+  }
+  return lit;
+}
+float touch(vec3 p) { float o = 1.;
+  for (int i = 0; i < ${CAPS}; i++) { if (i >= caps) break; vec3 a = capA[i].xyz, ab = capB[i].xyz - a;
+    float k = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-4), 0., 1.), g = max(length(p - a - ab * k) - capA[i].w, 0.); o *= 1. - .5 * exp(-g * 11.); }
+  return o; }
 void main() {
-  vec3 c = vec3(0.), s;
-  ${Array.from({ length: n }, (_, i) => `s = texture2D(l${i}, u).rgb; c += s * s * gain[${i}];`).join('\n  ')}
-  gl_FragColor = vec4(c, 1.);
+  vec2 dd = texture2D(depthMap, u).rg * 255.; float z = range.x + (dd.r * 256. + dd.g) / 65535. * (range.y - range.x);
+  vec3 w = (roomCam * vec4((u - .5) * 2. / focal * z, -z, 1.)).xyz; vec4 clip = viewProj * vec4(w, 1.);
+  gl_FragDepth = clamp(clip.z / clip.w * .5 + .5, 0., 1.);
+  vec3 c = vec3(0.), s; float ao = caps > 0 ? touch(w) : 1.;
+  ${Array.from({ length: n }, (_, i) => `s = texture2D(l${i}, u).rgb; c += s * s * gain[${i}]${lamps[i].length ? ` * (caps > 0 ? mix(.3, 1., (${lamps[i].map((l) => `shade(w, vec3(${l.at.map((v) => v.toFixed(3)).join(', ')})) * ${l.share.toFixed(3)}`).join(' + ')})) : 1.)` : ''};`).join('\n  ')}
+  gl_FragColor = vec4(c * ao, 1.);
 }`;
 
 const load = (url) => new Promise((ok, no) => new THREE.TextureLoader().load(url, (t) => {
@@ -26,18 +50,22 @@ export async function loadPlate(base) {
   const r = await fetch(`${base}/room.json`);
   if (!r.ok) throw new Error(`Could not load ${base}/room.json`);
   const info = await r.json(), names = Object.keys(info.layers), [w, h] = info.size;
+  const lamps = await fetch(`${base}/lamps.json`).then((q) => (q.ok ? q.json() : []));
+  const byLayer = names.map((n) => { const l = lamps.filter((x) => x.group === n && x.group !== 'night'), sum = l.reduce((a, x) => a + x.watts, 0); return l.map((x) => ({ ...x, share: x.watts / sum })); });
   const [depth, ...maps] = await Promise.all([load(`${base}/depth.png`), ...names.map((n) => load(`${base}/${n}.webp`))]);
   depth.minFilter = depth.magFilter = THREE.NearestFilter;
   const cam = new THREE.Matrix4().set(...info.camera.matrix.flat());
   const uniforms = {
     depthMap: { value: depth }, range: { value: new THREE.Vector2(...info.depth) }, texel: { value: new THREE.Vector2(1 / w, 1 / h) },
     focal: { value: new THREE.Vector2(info.camera.fx, info.camera.fy) }, roomCam: { value: cam },
+    viewProj: { value: new THREE.Matrix4() }, caps: { value: 0 }, capA: { value: Array.from({ length: CAPS }, () => new THREE.Vector4()) }, capB: { value: Array.from({ length: CAPS }, () => new THREE.Vector4()) },
     gain: { value: names.map(() => new THREE.Vector3(1, 1, 1)) },
   };
   maps.forEach((t, i) => { uniforms[`l${i}`] = { value: t }; });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 480, 300), new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment(names.length), uniforms }));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 480, 300), new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment(names.length, byLayer), uniforms }));
   mesh.frustumCulled = false;
   const camera = new THREE.PerspectiveCamera((2 * Math.atan(1 / info.camera.fy) * 180) / Math.PI, w / h, 0.05, 40);
+  const sync = () => { camera.updateMatrixWorld(); uniforms.viewProj.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); };
   const aim = (sx = 0, sy = 0) => {
     camera.matrixAutoUpdate = true;
     cam.decompose(camera.position, camera.quaternion, new THREE.Vector3());
@@ -45,7 +73,17 @@ export async function loadPlate(base) {
     const pivot = new THREE.Vector3(0, 0, -6.6).applyMatrix4(cam);
     camera.position.add(new THREE.Vector3(sx, sy, 0).applyQuaternion(camera.quaternion));
     camera.up.set(0, 0, 1); camera.lookAt(pivot); camera.updateMatrixWorld();
+    sync();
   };
   aim();
-  return { mesh, camera, names, aim, light: (levels) => names.forEach((n, i) => uniforms.gain.value[i].setScalar(info.layers[n] * (levels[n] ?? 1))) };
+  // The average colour each lamp gives the room, for light that has bounced.
+  const glow = {}, cv = new OffscreenCanvas(16, 10), g2 = cv.getContext('2d', { willReadFrequently: true });
+  names.forEach((n, i) => {
+    g2.drawImage(maps[i].image, 0, 0, 16, 10); const d = g2.getImageData(0, 0, 16, 10).data, c = [0, 0, 0];
+    for (let k = 0; k < d.length; k += 4) for (let j = 0; j < 3; j++) c[j] += (d[k + j] / 255) ** 2;
+    glow[n] = new THREE.Vector3(...c).multiplyScalar(info.layers[n] / 160);
+  });
+  return { mesh, camera, names, aim, sync, lamps, glow,
+    light: (levels) => names.forEach((n, i) => uniforms.gain.value[i].setScalar(info.layers[n] * (levels[n] ?? 1))),
+    shadows: (list) => { uniforms.caps.value = Math.min(CAPS, list.length); list.slice(0, CAPS).forEach(([a, b, r], i) => { uniforms.capA.value[i].set(a.x, a.y, a.z, r); uniforms.capB.value[i].set(b.x, b.y, b.z, r); }); } };
 }

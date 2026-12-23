@@ -421,3 +421,23 @@ def layers(folder):
     json.dump({'size': [w, h], 'layers': scale, 'depth': [near, far], 'camera': {'at': list(cam.location), 'matrix': [list(r) for r in cam.matrix_world], 'fx': f, 'fy': f * w / h}},
               open(os.path.join(folder, 'room.json'), 'w'), indent=1)
     print('LAYERS DONE', folder)
+
+
+def lamps(folder):
+    """Where each light is, so people in the browser are lit by the same lamps as the room."""
+    import json
+    out = {}
+    for o in bpy.context.scene.objects:
+        if o.type == 'LIGHT':
+            out.setdefault(o.lightgroup, []).append((list(o.matrix_world.translation), o.data.energy, list(o.data.color), o.data.type))
+    merged = []
+    for g, ls in out.items():
+        ls.sort(key=lambda l: l[0][0])
+        n = min(2, len(ls)) if len(ls) > 2 else len(ls)  # strings of tiny bulbs become two soft lights
+        for k in range(n):
+            c = ls[k * len(ls) // n:(k + 1) * len(ls) // n]
+            w = sum(l[1] for l in c)
+            merged.append({'group': g, 'at': [round(sum(l[0][i] * l[1] for l in c) / w, 3) for i in range(3)], 'watts': round(w, 2), 'color': [round(v, 3) for v in c[0][2]], 'kind': c[0][3]})
+    os.makedirs(folder, exist_ok=True)
+    json.dump(merged, open(os.path.join(folder, 'lamps.json'), 'w'), indent=1)
+    print('LAMPS', len(merged))

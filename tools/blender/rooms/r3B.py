@@ -89,9 +89,10 @@ def fairy_lights(name, pts, color, bulb=0.0075, every=0.085, strength=60, watts=
             lamp('string:pt', p + Vector((0, -0.03, -0.03)), watts * 6, color, 0.03)
 
 
-def build():
+def build(cast=True):
     # People first: their clothes settle by simulation, which is quicker in an empty scene
-    people.person(people.wren(), 'read', at=(-1.06, 3.6, 0.045), turn=0.06)
+    if cast:
+        people.person(people.wren(), 'read', at=(-1.06, 3.6, 0.045), turn=0.06)
     trim = shell()
     door(trim)
     cream, sage, ink = (material('glaze', c, 0.18, Coat_Weight=0.6) for c in ((0.72, 0.62, 0.44), (0.16, 0.27, 0.2), (0.025, 0.06, 0.09)))

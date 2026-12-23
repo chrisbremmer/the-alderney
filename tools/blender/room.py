@@ -7,18 +7,23 @@ apt, mode = sys.argv[sys.argv.index('--') + 1:][:2]
 out = (sys.argv[sys.argv.index('--') + 3:] or [os.path.join(lib.ROOT, f'shots/tmp/{apt}-{mode}.png')])[0]
 t = time.time()
 try:
-    lib.reset(*{'draft': (64, (1280, 800)), 'close': (64, (1000, 800)), 'final': (256, (1920, 1200)), 'check': (1, (960, 600)), 'layers': (48, (1280, 800)), 'layers-final': (256, (1920, 1200))}[mode])
-    importlib.import_module(f'r{apt}').build()
+    lib.reset(*{'draft': (64, (1280, 800)), 'close': (64, (1000, 800)), 'final': (256, (1920, 1200)), 'check': (1, (960, 600)), 'lamps': (1, (960, 600)), 'layers': (48, (1280, 800)), 'layers-final': (256, (1920, 1200))}[mode])
+    room = importlib.import_module(f'r{apt}')
+    # Stills include the people; layers are the empty set they move around in
+    room.build(**({'cast': False} if mode in ('lamps', 'layers', 'layers-final') else {}))
     s = lib.bpy.context.scene
     dg = lib.bpy.context.evaluated_depsgraph_get()
     tris = sum(len(i.object.data.polygons) for i in dg.object_instances if i.object.type == 'MESH')
     lib.print('BUILT', apt, len(s.objects), 'objects', tris, 'faces', 'lights:', lib.GROUPS, f'{time.time() - t:.1f}s')
+    folder = os.path.join(lib.ROOT, 'rooms', apt)
+    if mode == 'lamps' or mode.startswith('layers'):
+        lib.lamps(folder)
     if mode.startswith('layers'):
-        lib.layers(os.path.join(lib.ROOT, 'rooms', apt))
+        lib.layers(folder)
     elif mode == 'close':
         lib.camera((-0.55, 0.6, 1.35), (-0.95, 3.5, 0.78), 48, 2.8)
         lib.render(out)
-    elif mode != 'check':
+    elif mode not in ('check', 'lamps'):
         lib.render(out)
 except Exception:
     import traceback

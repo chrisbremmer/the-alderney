@@ -8,3 +8,4 @@ node_modules/
 /shots/tmp/
 # Blender, downloaded assets and render caches
 /.local/
+__pycache__/

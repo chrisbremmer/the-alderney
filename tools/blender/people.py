@@ -283,16 +283,18 @@ def _face(body, eyes, look, J):
 
 def check_dressed(rig, body, garments):
     """Stop if any garment has slipped off the body it was cut from."""
-    hips = rig.pose.bones['pelvis'].head
+    b = rig.pose.bones
+    legs = (b['pelvis'].head * 2 + b['shin.L'].head + b['shin.R'].head) / 4  # between hips and knees, standing or seated
     chest = rig.pose.bones['chest'].center
-    for g, near in zip(garments, (chest, hips)):
+    for g, near in zip(garments, (chest, legs)):
         mid = sum((v.co for v in g.data.vertices), Vector()) / len(g.data.vertices)
-        if (mid - near).length > 0.42:
+        if (mid - near).length > 0.36:
             raise RuntimeError(f'{g.name} is {(mid - near).length:.2f} m from the body')
 
 
 # Degrees about the world axes from the rest pose; root moves the whole body.
 POSES = {
+    'rest': dict(bones={}),
     'stand': dict(bones={'arm.L': (4, 14, 0), 'arm.R': (-3, -15, 0), 'fore.L': (-16, 0, 0), 'fore.R': (-24, 0, 6), 'hand.L': (-6, 0, 0), 'thigh.L': (0, -3, 0), 'thigh.R': (-5, 4, 0), 'shin.R': (9, 0, 0), 'spine': (2, 0, 3), 'head': (3, 0, 13)}),
     'read': dict(root=(0, 0, -0.42), bones={'pelvis': (-12, 0, 0), 'spine': (9, 0, 0), 'chest': (9, 0, 0), 'neck': (9, 0, 0), 'head': (9, 0, 5),
                  'thigh.L': (-74, -4, 0), 'thigh.R': (-77, 3, 0), 'shin.L': (84, 0, 0), 'shin.R': (80, 0, 0), 'foot.L': (3, 0, 0),
@@ -411,4 +413,83 @@ def wren():
                 hair=dict(color=(0.022, 0.011, 0.006), length=0.095, curl=4.2, radius=0.0075, weight=0.13, count=9000, width=0.0026),
                 top=scanned('knitted_fleece', 0.3, tint=(1.0, 0.6, 0.13), sat=0.3, val=2.6, bump=2.2, sheen=0.3),
                 bottom=scanned('denim_fabric', 0.35, val=0.75), socks=scanned('knitted_fleece', 0.2, tint=(0.75, 0.68, 0.55), sat=0.3, val=2.4, bump=1.5),
+                flat=dict(top=(0.5, 0.235, 0.04), bottom=(0.075, 0.125, 0.2), socks=(0.42, 0.36, 0.27)),
                 cover=material('cover', (0.03, 0.09, 0.1), 0.5), pages=material('pages', (0.74, 0.67, 0.53), 0.85))
+
+
+# --- for the browser -----------------------------------------------------------
+PARTS = ['skin', 'eye', 'hair', 'top', 'bottom', 'socks']
+
+
+def export(look, name, seed=1):
+    """One merged mesh in the rest pose, with bone weights, for posing in the browser.
+    Per vertex, 24 bytes: position 3 x int16 (over 2 m), part and padding, normal 3 x int8 + pad,
+    colour 3 x uint8 (square root) + pad, 4 bone indexes, 4 weights."""
+    import json
+    from mathutils import kdtree
+    look = {**look, 'hair': {**look['hair'], 'count': int(look['hair']['count'] * 0.3), 'width': look['hair']['width'] * 1.9}}
+    rig, parts = person(look, 'rest', seed)
+    bones = [b.name for b in rig.data.bones]
+    body = parts[0]
+    kind = {}
+    for o in parts:
+        n = o.name.split('.')[0]
+        kind[o] = 'eye' if '.eye' in o.name else {'sweater': 'top', 'band': 'top', 'trousers': 'bottom', 'socks': 'socks', 'hair': 'hair', 'brows': 'hair'}.get(n, 'skin')
+        for m in o.modifiers:
+            if m.type == 'ARMATURE':
+                m.show_viewport = False
+            if m.type == 'MULTIRES':
+                m.levels = 1
+            if m.type == 'SUBSURF':
+                m.levels = 1 if n in ('sweater', 'trousers') else 0
+            if m.type == 'SOLIDIFY':
+                m.show_viewport = False
+    dg = bpy.context.evaluated_depsgraph_get()
+    V, F, at, trees = [], [], 0, None
+    for o in parts:
+        e = o.evaluated_get(dg); me = e.to_mesh(); me.calc_loop_triangles()
+        n = len(me.vertices)
+        co, no = np.empty(n * 3, 'f4'), np.empty(n * 3, 'f4')
+        me.vertices.foreach_get('co', co); me.vertices.foreach_get('normal', no)
+        co, no = co.reshape(-1, 3), no.reshape(-1, 3)
+        idx, wt = np.zeros((n, 4), 'u1'), np.zeros((n, 4), 'f4')
+        if kind[o] in ('hair', 'eye'):
+            idx[:, 0], wt[:, 0] = bones.index('head'), 1
+        elif o.name.startswith('band'):
+            for i, c in enumerate(co):
+                k = trees[0].find(c)[1]; idx[i], wt[i] = trees[1][k], trees[2][k]
+        else:
+            names = {g.index: bones.index(g.name) for g in o.vertex_groups if g.name in bones}
+            for i, v in enumerate(me.vertices):
+                g = sorted(((g.weight, names[g.group]) for g in v.groups if g.group in names), reverse=True)[:4]
+                for j, (w, b) in enumerate(g):
+                    idx[i, j], wt[i, j] = b, w
+            if kind[o] == 'top':
+                t = kdtree.KDTree(n)
+                for i, c in enumerate(co):
+                    t.insert(c, i)
+                t.balance(); trees = (t, idx, wt)
+        wt /= np.maximum(wt.sum(1, keepdims=True), 1e-6)
+        if (wt.sum(1) < 0.5).any():
+            raise RuntimeError(f'{o.name}: {(wt.sum(1) < 0.5).sum()} vertices follow no bone')
+        tone = me.color_attributes.get('tone')
+        if tone and len(tone.data) == n:
+            c = np.empty(n * 4, 'f4'); tone.data.foreach_get('color', c); c = c.reshape(-1, 4)[:, :3]
+        else:
+            c = np.tile(look['hair']['color'] if kind[o] == 'hair' else look['flat'].get(kind[o], look['skin']), (n, 1))
+        if kind[o] == 'hair' and n > 5000:  # darker towards the roots
+            c = c * np.tile(np.repeat(0.45 + 0.75 * np.linspace(0, 1, 12), 2), n // 24)[:, None]
+        r = np.zeros(n, [('p', '<i2', 3), ('part', 'u1'), ('x', 'u1'), ('n', 'i1', 3), ('y', 'i1'), ('c', 'u1', 3), ('z', 'u1'), ('i', 'u1', 4), ('w', 'u1', 4)])
+        r['p'] = np.round(np.clip(co / 2, -1, 1) * 32767); r['part'] = PARTS.index(kind[o])
+        r['n'] = np.round(no * 127); r['c'] = np.round(np.sqrt(np.clip(c, 0, 1)) * 255); r['i'] = idx; r['w'] = np.round(wt * 255)
+        tri = np.empty(len(me.loop_triangles) * 3, 'i4'); me.loop_triangles.foreach_get('vertices', tri)
+        V.append(r); F.append((tri + at).astype('<u4')); at += n
+        e.to_mesh_clear()
+    out = os.path.join(ROOT, 'people'); os.makedirs(out, exist_ok=True)
+    v, f = np.concatenate(V), np.concatenate(F)
+    with open(os.path.join(out, name + '.bin'), 'wb') as h:
+        h.write(v.tobytes()); h.write(f.tobytes())
+    json.dump({'vertices': len(v), 'indices': len(f), 'parts': PARTS,
+               'bones': [{'name': b.name, 'parent': bones.index(b.parent.name) if b.parent else -1, 'head': [round(x, 4) for x in b.head_local]} for b in rig.data.bones]},
+              open(os.path.join(out, name + '.json'), 'w'))
+    print('EXPORTED', name, len(v), 'vertices', len(f) // 3, 'triangles', os.path.getsize(os.path.join(out, name + '.bin')) // 1024, 'KB', flush=True)
