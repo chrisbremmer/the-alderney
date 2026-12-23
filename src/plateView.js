@@ -14,13 +14,13 @@ let plate; const cast = {};
 window.open3 = async (id) => { plate = await loadPlate(`/rooms/${id}`); scene.add(plate.mesh); return plate.names; };
 window.enter = async (name) => { cast[name] = await loadPerson('/people', name); scene.add(cast[name].mesh); return cast[name].info.bones.map((b) => b.name); };
 // people: { wren: { pose: 'read', t, at: [x, y, z], turn, to, k } }
-window.draw = ({ lights = {}, sway = [0, 0], t = 0, people = {}, zoom } = {}) => {
+window.draw = ({ lights = {}, sway = [0, 0], t = 0, people = {}, zoom, test = 0 } = {}) => {
   plate.aim(...sway); plate.light(lights);
   const caps = [];
   for (const [n, c] of Object.entries(cast)) {
     const p = people[n]; c.mesh.visible = !!p; if (!p) continue;
-    const a = POSES[p.pose](p.t ?? 0); c.pose(p.to ? blend(a, POSES[p.to](p.t ?? 0), p.k) : a, p.at, p.turn ?? 0);
-    lightPerson(c, plate.lamps, lights, plate.glow); caps.push(...c.capsules());
+    c.uniforms.test.value = test; const a = POSES[p.pose](p.t ?? 0); c.pose(p.to ? blend(a, POSES[p.to](p.t ?? 0), p.k) : a, p.at, p.turn ?? 0);
+    lightPerson(c, plate.lamps, lights, plate.glow, plate.reach); c.selfShadow(renderer, plate.lamps, lights); caps.push(...c.capsules());
   }
   plate.shadows(caps);
   if (zoom) plate.camera.setViewOffset(innerWidth, innerHeight, ...zoom); else plate.camera.clearViewOffset();

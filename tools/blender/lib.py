@@ -439,5 +439,47 @@ def lamps(folder):
             w = sum(l[1] for l in c)
             merged.append({'group': g, 'at': [round(sum(l[0][i] * l[1] for l in c) / w, 3) for i in range(3)], 'watts': round(w, 2), 'color': [round(v, 3) for v in c[0][2]], 'kind': c[0][3]})
     os.makedirs(folder, exist_ok=True)
+    reach(folder, merged, out)
     json.dump(merged, open(os.path.join(folder, 'lamps.json'), 'w'), indent=1)
     print('LAMPS', len(merged))
+
+
+REACH = dict(low=(-2.6, 0.0, 0.0), high=(2.6, 4.4, 2.9), cells=(20, 16, 10))
+
+
+def reach(folder, merged, sources):
+    """How much of each lamp gets to every part of the room, past shades and furniture.
+    One byte per lamp per cell, x fastest, so moving people pick up the right light."""
+    import numpy as np
+    from mathutils import Vector
+    s, dg = bpy.context.scene, bpy.context.evaluated_depsgraph_get()
+    lo, hi, (nx, ny, nz) = REACH['low'], REACH['high'], REACH['cells']
+    rng = np.random.default_rng(4)
+    data = np.zeros((len(merged), nz, ny, nx), 'f4')
+    for k, m in enumerate(merged):
+        near = sorted(sources[m['group']], key=lambda l: (Vector(l[0]) - Vector(m['at'])).length)[:max(1, len(sources[m['group']]) // 2)]
+        for c in np.ndindex(nz, ny, nx):
+            got, rays = 0.0, 10
+            for r in range(rays):
+                src = Vector(near[r % len(near)][0]) + Vector(rng.normal(0, 0.035, 3))
+                p = Vector([lo[i] + (hi[i] - lo[i]) * (c[2 - i] + rng.random()) / (nx, ny, nz)[i] for i in range(3)])
+                d = p - src; left = d.length; d.normalize(); lit = 1.0
+                for _ in range(7):
+                    hit, at, _, _, o, _ = s.ray_cast(dg, src, d, distance=max(left - 0.02, 0.001))
+                    if not hit:
+                        break
+                    if o.name.startswith('shade'):
+                        lit *= 0.55  # cloth shades glow through, and are two layers thick
+                    elif not o.lightgroup:
+                        lit = 0.0
+                        break
+                    left -= (at - src).length + 0.002; src = at + d * 0.002
+                got += lit / rays
+            data[k][c] = got
+    # Soften, as real lamps have size and light spills round edges
+    for ax in (1, 2, 3):
+        a = np.pad(data, [(1, 1) if i == ax else (0, 0) for i in range(4)], 'edge')
+        cut = lambda i: tuple(slice(i, i + data.shape[ax]) if j == ax else slice(None) for j in range(4))
+        data = (a[cut(0)] + 2 * a[cut(1)] + a[cut(2)]) / 4
+    open(os.path.join(folder, 'reach.bin'), 'wb').write(np.round(data * 255).astype('u1').tobytes())
+    print('REACH', [round(float(d.mean()), 2) for d in data], flush=True)

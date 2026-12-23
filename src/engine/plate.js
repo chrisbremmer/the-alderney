@@ -51,6 +51,13 @@ export async function loadPlate(base) {
   if (!r.ok) throw new Error(`Could not load ${base}/room.json`);
   const info = await r.json(), names = Object.keys(info.layers), [w, h] = info.size;
   const lamps = await fetch(`${base}/lamps.json`).then((q) => (q.ok ? q.json() : []));
+  // How much of each lamp reaches each part of the room: four lamps to a texture.
+  const raw = new Uint8Array(await fetch(`${base}/reach.bin`).then((q) => { if (!q.ok) throw new Error(`Could not load ${base}/reach.bin`); return q.arrayBuffer(); })), cells = 20 * 16 * 10;
+  const reach = [0, 1].map((k) => {
+    const d = new Uint8Array(cells * 4);
+    for (let i = 0; i < cells; i++) for (let j = 0; j < 4; j++) d[i * 4 + j] = raw[(k * 4 + j) * cells + i] ?? 0;
+    const t = new THREE.Data3DTexture(d, 20, 16, 10); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  });
   const byLayer = names.map((n) => { const l = lamps.filter((x) => x.group === n && x.group !== 'night'), sum = l.reduce((a, x) => a + x.watts, 0); return l.map((x) => ({ ...x, share: x.watts / sum })); });
   const [depth, ...maps] = await Promise.all([load(`${base}/depth.png`), ...names.map((n) => load(`${base}/${n}.webp`))]);
   depth.minFilter = depth.magFilter = THREE.NearestFilter;
@@ -83,7 +90,7 @@ export async function loadPlate(base) {
     for (let k = 0; k < d.length; k += 4) for (let j = 0; j < 3; j++) c[j] += (d[k + j] / 255) ** 2;
     glow[n] = new THREE.Vector3(...c).multiplyScalar(info.layers[n] / 160);
   });
-  return { mesh, camera, names, aim, sync, lamps, glow,
+  return { mesh, camera, names, aim, sync, lamps, glow, reach,
     light: (levels) => names.forEach((n, i) => uniforms.gain.value[i].setScalar(info.layers[n] * (levels[n] ?? 1))),
     shadows: (list) => { uniforms.caps.value = Math.min(CAPS, list.length); list.slice(0, CAPS).forEach(([a, b, r], i) => { uniforms.capA.value[i].set(a.x, a.y, a.z, r); uniforms.capB.value[i].set(b.x, b.y, b.z, r); }); } };
 }

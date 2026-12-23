@@ -16,9 +16,9 @@ export const POSES = {
       'arm.L': [-24, 17], 'arm.R': [-26 - 5 * page, -17 - 4 * page], 'fore.L': [-58, 0, -41], 'fore.R': [-58 - 7 * page, 0, 41 + 16 * page], 'hand.L': [6], 'hand.R': [6, 0, 14 * page] };
   },
   walk: (t, stride = 1) => {
-    const p = t * 5.9, a = S(p), knee = (q) => 7 + 52 * pos(C(q - 0.25)) ** 1.6 + 9 * pos(-S(q)) ** 2;
+    const p = t * 6.1, a = S(p), knee = (q) => 7 + 52 * pos(C(q - 0.25)) ** 1.6 + 9 * pos(-S(q)) ** 2;
     return { root: [0, 0, -0.028 + 0.02 * Math.abs(C(p))], pelvis: [2, 2.2 * C(p), 6 * a * stride], spine: [2.5, -2 * C(p), -6 * a * stride], chest: [1, 0, -6 * a * stride], neck: [-1], head: [-1, 0, 6 * a * stride],
-      'thigh.L': [-25 * a * stride - 5], 'thigh.R': [25 * a * stride - 5], 'shin.L': [knee(p)], 'shin.R': [knee(p + Math.PI)], 'foot.L': [-6 * a - 6 * C(p)], 'foot.R': [6 * a + 6 * C(p)],
+      'thigh.L': [-22 * a * stride - 4], 'thigh.R': [22 * a * stride - 4], 'shin.L': [knee(p)], 'shin.R': [knee(p + Math.PI)], 'foot.L': [-6 * a - 6 * C(p)], 'foot.R': [6 * a + 6 * C(p)],
       'arm.L': [21 * a * stride, 15], 'arm.R': [-21 * a * stride, -15], 'fore.L': [-18 - 9 * pos(-a)], 'fore.R': [-18 - 9 * pos(a)] };
   },
   water: (t) => ({ 'arm.R': [-48 + 2 * S(t * 0.8), -6], 'fore.R': [-38, 0, 8], 'hand.R': [14 + 5 * S(t * 0.8)], 'arm.L': [2, 14], 'fore.L': [-22], spine: [6 + breathe(t) * 0.5], chest: [4], neck: [8], head: [12, 0, -8 + 3 * S(t * 0.6)], 'thigh.R': [-4], 'shin.R': [6], 'thigh.L': [2, -3] }),

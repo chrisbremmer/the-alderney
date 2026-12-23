@@ -390,7 +390,7 @@ def person(look, how='stand', seed=1, at=(0, 0, 0), turn=0.0):
     bands = _bands(top, rig, 0.0105, look['top'])
     body.modifiers.remove(body.modifiers['solid'])
     x, z = (np.array([getattr(v.co, a) for v in body.data.vertices]) for a in 'xz')
-    under = (z < 0.19) | ((z > hem + 0.05) & (z < J['neck'] - 0.03) & ~((np.abs(x) > 0.2) & (z < wz + 0.05))) | ((z > 0.13) & (z < J['waist'] - 0.05) & (np.abs(x) < 0.215))
+    under = (z < 0.19) | ((np.abs(x) > 0.085) & (np.abs(x) < 0.26) & (z > 1.0) & (z < J['neck'] + 0.02)) | ((z > hem + 0.05) & (z < J['neck'] - 0.03) & ~((np.abs(x) > 0.2) & (z < wz + 0.05))) | ((z > 0.13) & (z < J['waist'] - 0.05) & (np.abs(x) < 0.215))
     shown = body.vertex_groups.new(name='shown')
     shown.add([int(i) for i in np.where(~under)[0]], 1, 'REPLACE')
     k = body.modifiers.new('under clothes', 'MASK'); k.vertex_group, k.threshold = 'shown', 0.5
@@ -412,13 +412,39 @@ def wren():
     return dict(sex='Female', skin=(0.36, 0.185, 0.115), lips=(0.3, 0.075, 0.065), eyes=(0.09, 0.04, 0.015),
                 hair=dict(color=(0.022, 0.011, 0.006), length=0.095, curl=4.2, radius=0.0075, weight=0.13, count=9000, width=0.0026),
                 top=scanned('knitted_fleece', 0.3, tint=(1.0, 0.6, 0.13), sat=0.3, val=2.6, bump=2.2, sheen=0.3),
-                bottom=scanned('denim_fabric', 0.35, val=0.75), socks=scanned('knitted_fleece', 0.2, tint=(0.75, 0.68, 0.55), sat=0.3, val=2.4, bump=1.5),
-                flat=dict(top=(0.5, 0.235, 0.04), bottom=(0.075, 0.125, 0.2), socks=(0.42, 0.36, 0.27)),
+                bottom=scanned('denim_fabric', 0.35, val=0.75), socks=scanned('knitted_fleece', 0.2, tint=(0.62, 0.12, 0.1), sat=0.3, val=2.0, bump=1.5),
+                flat=dict(top=(0.5, 0.235, 0.04), bottom=(0.075, 0.125, 0.2), socks=(0.2, 0.035, 0.03)),
                 cover=material('cover', (0.03, 0.09, 0.1), 0.5), pages=material('pages', (0.74, 0.67, 0.53), 0.85))
 
 
 # --- for the browser -----------------------------------------------------------
 PARTS = ['skin', 'eye', 'hair', 'top', 'bottom', 'socks']
+
+
+def _tucked(v, f):
+    """Ambient light reaching each vertex, 0 to 1: dark under the chin, arms and hair."""
+    from mathutils.bvhtree import BVHTree
+    co, no = v['p'].astype('f4') / 32767 * 2, v['n'].astype('f4') / 127
+    solid = v['part'] != PARTS.index('hair')
+    tri = f.reshape(-1, 3); tri = tri[solid[tri].all(1)]
+    tree = BVHTree.FromPolygons(co.tolist(), tri.tolist())
+    rng, out = np.random.default_rng(2), np.ones(len(v), 'f4')
+    head = np.array([0, 0.0, 1.55])
+    dirs = rng.normal(size=(16, 3)); dirs /= np.linalg.norm(dirs, axis=1)[:, None]
+    for i in np.where(solid)[0]:
+        n = no[i]; p = Vector(co[i] + n * 0.004); lost = 0.0
+        for d in dirs:
+            d = d + n * 1.02
+            hit = tree.ray_cast(p, Vector(d / np.linalg.norm(d)), 0.3)
+            if hit[0]:
+                lost += 1 - (hit[3] / 0.3) ** 0.7
+        out[i] = 1 - lost / len(dirs)
+    r = np.linalg.norm(co - head, axis=1)
+    out[~solid] = np.clip(0.18 + (r[~solid] - 0.09) / 0.12, 0.18, 1)
+    # Skin under the hairline sits in the hair's shade
+    under = solid & (co[:, 2] > 1.585)
+    out[under] *= 0.6
+    return np.clip(out, 0, 1)
 
 
 def export(look, name, seed=1):
@@ -444,6 +470,11 @@ def export(look, name, seed=1):
                 m.levels = 1 if n in ('sweater', 'trousers') else 0
             if m.type == 'SOLIDIFY':
                 m.show_viewport = False
+    # Simulated cloth settles into tiny crumples that flash as she moves: relax them
+    for o in parts:
+        if kind[o] in ('top', 'bottom') and not o.name.startswith('band'):
+            m = o.modifiers.new('relax', 'SMOOTH'); m.iterations, m.factor = (14, 0.5) if kind[o] == 'top' else (4, 0.5)
+            o.modifiers.move(len(o.modifiers) - 1, 0)
     dg = bpy.context.evaluated_depsgraph_get()
     V, F, at, trees = [], [], 0, None
     for o in parts:
@@ -487,6 +518,7 @@ def export(look, name, seed=1):
         e.to_mesh_clear()
     out = os.path.join(ROOT, 'people'); os.makedirs(out, exist_ok=True)
     v, f = np.concatenate(V), np.concatenate(F)
+    v['x'] = np.round(_tucked(v, f) * 255)
     with open(os.path.join(out, name + '.bin'), 'wb') as h:
         h.write(v.tobytes()); h.write(f.tobytes())
     json.dump({'vertices': len(v), 'indices': len(f), 'parts': PARTS,
