@@ -37,7 +37,7 @@ export async function createWorld({ canvas, sim, story, base = '.', tall = false
   street.mesh.renderOrder = 5; scene.add(street.mesh);
   const rooms = new Map(), cast = new Map(), nearRooms = new Map(), nearCast = new Map();
   const addRoom = async (id, near) => {
-    const p = await loadPlate(`${base}/rooms/${id}${near ? '' : '/far'}`, { box: ROOM_BOX, grid: near ? [360, 225] : [90, 56] });
+    const p = await loadPlate(`${base}/rooms/${story.apartments.find((a) => a.id === id).plate ?? id}${near ? '' : '/far'}`, { box: ROOM_BOX, grid: near ? [360, 225] : [90, 56] });
     p.mesh.position.copy(originOf(id)); p.mesh.visible = false; scene.add(p.mesh); return p;
   };
   const addPerson = async (n, near) => { const p = await loadPerson(`${base}/people`, story.people[n].model ?? n, near ? '' : '-far'); p.mesh.visible = false; scene.add(p.mesh); return p; };
