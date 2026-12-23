@@ -449,7 +449,7 @@ def layers(folder, near=0.5, far=12.0):
     save('depth', np.dstack([np.floor(q / 256) / 255, (q % 256) / 255, np.zeros_like(q)]), None)
     cam = s.camera
     f = cam.data.lens / cam.data.sensor_width * 2
-    json.dump({'size': [w, h], 'layers': scale, 'depth': [near, far], 'camera': {'at': list(cam.location), 'matrix': [list(r) for r in cam.matrix_world], 'fx': f, 'fy': f * w / h}},
+    json.dump({'size': [w, h], 'albedo': True, 'layers': scale, 'depth': [near, far], 'camera': {'at': list(cam.location), 'matrix': [list(r) for r in cam.matrix_world], 'fx': f, 'fy': f * w / h}},
               open(os.path.join(folder, 'room.json'), 'w'), indent=1)
     print('LAYERS DONE', folder)
 

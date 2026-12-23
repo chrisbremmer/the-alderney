@@ -12,7 +12,7 @@ const leaks = ['solution', 'clues', 'suspects', 'reveal', 'eliminatedBy', 'proof
 if (leaks.length) throw new Error(`The story still contains: ${leaks.join(', ')}`);
 
 const files = ['story.json'], take = (dir, names) => { for (const n of names) { const f = `${dir}/${n}`; if (!fs.existsSync(p(f))) throw new Error(`Missing ${f}`); files.push(f); } };
-const layers = (dir, extra = []) => take(dir, ['room.json', 'depth.png', ...Object.keys(JSON.parse(fs.readFileSync(p(dir, 'room.json'), 'utf8')).layers).map((n) => `${n}.webp`), ...(fs.existsSync(p(dir, 'albedo.webp')) ? ['albedo.webp'] : []), ...extra]);
+const layers = (dir, extra = []) => take(dir, ['room.json', 'depth.png', ...Object.keys(JSON.parse(fs.readFileSync(p(dir, 'room.json'), 'utf8')).layers).map((n) => `${n}.webp`), ...(JSON.parse(fs.readFileSync(p(dir, 'room.json'), 'utf8')).albedo ? ['albedo.webp'] : []), ...extra]);
 layers('rooms/street'); if (fs.existsSync(p('rooms/street-tall/room.json'))) layers('rooms/street-tall');
 for (const id of new Set(story.apartments.map((a) => a.plate ?? a.id))) for (const d of [`rooms/${id}`, `rooms/${id}/far`]) layers(d, ['lamps.json', 'reach.bin']);
 for (const n of new Set(Object.entries(story.people).map(([k, v]) => v.model ?? k))) take('people', ['', '-far'].flatMap((x) => [`${n}${x}.json`, `${n}${x}.bin`]));

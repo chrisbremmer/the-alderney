@@ -81,7 +81,7 @@ export async function loadPlate(base, { box = [[-999, -999, -999], [999, 999, 99
     const t = new THREE.Data3DTexture(d, 20, 16, 10); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
   });
   const byLayer = names.map((n) => { const l = lamps.filter((x) => x.group === n && x.group !== 'night'), sum = l.reduce((a, x) => a + x.watts, 0); return l.map((x) => ({ ...x, share: x.watts / sum })); });
-  const albedo = await load(`${base}/albedo.webp`).catch(() => null);
+  const albedo = info.albedo ? await load(`${base}/albedo.webp`) : null;
   const [depth, ...maps] = await Promise.all([load(`${base}/depth.png`), ...names.map((n) => load(`${base}/${n}.webp`))]);
   depth.minFilter = depth.magFilter = THREE.NearestFilter;
   const cam = new THREE.Matrix4().set(...info.camera.matrix.flat());
