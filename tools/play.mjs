@@ -4,7 +4,7 @@ import { serve } from './serve.mjs';
 import { withPage } from './browser.mjs';
 
 const phone = process.argv.includes('phone'), root = path.resolve(import.meta.dirname, '..'), tag = phone ? 'phone' : 'play';
-const s = await serve(process.argv.includes('real') ? { story: 'private/story.json' } : {});
+const s = await serve(process.argv.includes('real') ? { story: 'private/play.json' } : {});
 const ok = await withPage(async (page, errors) => {
   const shot = async (n) => { await page.screenshot({ path: path.join(root, `shots/tmp/${tag}-${n}.png`) }); console.log('shot', n); };
   const until = (t) => page.waitForFunction((x) => window.game.state.t >= x, t, { timeout: 30000 });

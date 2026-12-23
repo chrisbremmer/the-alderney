@@ -20,4 +20,4 @@ export async function serve({ port = 0, story = 'src/dev/story.json', entry = 's
   await new Promise((ok) => server.listen(port, '127.0.0.1', ok));
   return { url: `http://127.0.0.1:${server.address().port}/`, close: () => server.close(), bytes: outputFiles[0].text.length };
 }
-if (process.argv[1] === import.meta.filename) { const s = await serve({ port: +(process.argv[2] ?? 8123), story: process.argv[3] === 'dev' ? undefined : 'private/story.json' }); console.log(s.url); }
+if (process.argv[1] === import.meta.filename) { const s = await serve({ port: +(process.argv[2] ?? 8123), story: process.argv[3] === 'dev' ? undefined : 'private/play.json' }); console.log(s.url); }

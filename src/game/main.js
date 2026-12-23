@@ -70,7 +70,7 @@ export async function main({ base = '.', sound } = {}) {
       go.disabled = true; verdict.textContent = 'Running the night again…';
       const end = await unseal(s.answer, story.ending);
       if (end) { ears?.cue('solved'); s.solved = true; store.set('solved', s.answer); closeBook(); reveal(end); return; }
-      ears?.cue('wrong'); s.wrong = (s.wrong ?? 0) + 1; const hint = story.hints?.[(s.wrong - 1) % story.hints.length];
+      ears?.cue('wrong'); s.wrong = (s.wrong ?? 0) + 1; const box = story.hints?.[o.who.findIndex((x) => x.id === s.answer.who)], hint = box && (await unseal({ who: s.answer.who, how: 'hint', why: '' }, box))?.text;
       verdict.textContent = `The night doesn't fit that.${hint ? ` ${hint}` : ''}`; ready();
     });
     const pins = s.pins.map((p) => el('figure', {}, el('img', { src: p.img, alt: `${p.id} at ${clockText(p.t)}`, onclick: () => { closeBook(); s.t = p.t; enter(p.id); } }), el('figcaption', {}, `${p.id}, ${clockText(p.t)}`, el('small', {}, p.text), el('button', { class: 'drop', onclick: (e) => { s.pins = s.pins.filter((x) => x !== p); store.set('pins', s.pins); e.target.closest('figure').remove(); tools(); ready(); } }, 'Remove'))));
