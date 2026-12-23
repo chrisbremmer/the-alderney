@@ -1,0 +1,8 @@
+# The solution stays off the public repo
+SPOILERS.md
+/private/
+node_modules/
+.DS_Store
+.env*
+*.log
+/shots/tmp/
