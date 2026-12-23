@@ -1,0 +1,12 @@
+{
+  "people": [
+    { "spot": "sofa", "pose": "read", "look": { "top": "#d9a441", "knit": true, "bottom": "#3b4a63", "hair": "#2a1b14", "hairStyle": "curly", "skin": "#8d5a3c", "glasses": true, "hold": "book" } },
+    { "spot": "tree", "pose": "water", "look": { "top": "#b5472f", "bottom": "#2c3a35", "hair": "#8a4a26", "hairStyle": "bun", "skin": "#e0ae8c", "wear": "apron", "hold": "can" } }
+  ],
+  "shots": [
+    { "name": "front" },
+    { "name": "left", "view": "left" },
+    { "name": "close", "view": "close" },
+    { "name": "growlight", "lights": { "lamp": 0, "kitchen": 0, "string": 0 } }
+  ]
+}

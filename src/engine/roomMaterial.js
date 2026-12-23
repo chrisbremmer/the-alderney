@@ -48,17 +48,17 @@ vec3 pattern(vec3 c, vec3 n, float id) {
 }
 void main() {
   vec3 n = normalize(vN), v = normalize(cameraPosition - vW);
-  if (!gl_FrontFacing) n = -n;
+  if (dot(n, v) < 0.) n = -n; // thin parts such as leaves are lit from both sides
   vec3 base = pattern(vC, normalize(vN), vM.w), sum = vec3(0.), shine = vec3(0.);
   for (int i = 0; i < ${MAX_LIGHTS}; i++) {
     vec3 d = lp[i] - vW; float q = dot(d, d); vec3 l = d / sqrt(q + 1e-4);
     float vis = i == 0 ? vVis.x : i == 1 ? vVis.y : i == 2 ? vVis.z : i == 3 ? vVis.w : 1.;
     vec3 e = lc[i] * vis / (.12 + q);
     float k = dot(n, l);
-    sum += e * (max(k, 0.) * .88 + max(k * .5 + .5, 0.) * .12);
+    sum += e * (max(k, 0.) * .82 + max(k * .5 + .5, 0.) * .18);
     shine += e * pow(max(dot(n, normalize(l + v)), 0.), mix(12., 90., vM.z)) * vM.z;
   }
-  float ao = mix(.3, 1., vAO * vAO);
+  float ao = mix(.38, 1., vAO * vAO);
   // Snow-light from the street, strongest by the window.
   float street = (.35 + .65 * max(n.z, 0.)) * smoothstep(-4.4, .3, vW.z - roomZ);
   sum += (bounce * (.75 + .25 * n.y) + night * street) * ao;
@@ -68,8 +68,6 @@ void main() {
   int e = int(vM.x + .5) - 1;
   for (int i = 0; i < ${MAX_LIGHTS}; i++) if (i == e) c += (lc[i] / (max(max(lc[i].r, lc[i].g), lc[i].b) + .02)) * vC * vM.y * 2.2 * smoothstep(0., .12, max(max(lc[i].r, lc[i].g), lc[i].b));
   gl_FragColor = vec4(c, 1.);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
 }`;
 
 export function roomMaterial(shared = null, skinned = false) {
@@ -94,7 +92,9 @@ export function setLights(uniforms, lights, origin, t, levels, carried = null) {
     if (l.mains && isBlackout(t)) k = 0;
     if (l.flicker) k *= 1 - l.flicker * (0.5 + 0.28 * Math.sin(t * 7.3 + i * 5) + 0.22 * Math.sin(t * 17.1 + i * 9));
     tint.set(l.color); out.set(tint.r, tint.g, tint.b).multiplyScalar(k * l.power);
-    sum.addScaledVector(out, 0.055);
+    // Bounced light is paler than the lamp itself.
+    const grey = (out.x + out.y + out.z) / 3;
+    sum.x += (out.x * 0.55 + grey * 0.45) * 0.1; sum.y += (out.y * 0.55 + grey * 0.45) * 0.1; sum.z += (out.z * 0.55 + grey * 0.45) * 0.1;
   }
   if (carried) {
     uniforms.lp.value[MAX_LIGHTS - 1].copy(carried.pos); tint.set(carried.color);
