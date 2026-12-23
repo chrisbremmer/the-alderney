@@ -1,0 +1,60 @@
+{
+  "models": {
+    "2k": [
+      "pachira_aquatica_01",
+      "calathea_orbifolia_01",
+      "anthurium_botany_01",
+      "fern_02",
+      "potted_plant_01",
+      "potted_plant_02",
+      "potted_plant_04",
+      "throw_pillows_01",
+      "Sofa_01",
+      "mid_century_lounge_chair",
+      "modern_coffee_table_01",
+      "modern_wooden_cabinet",
+      "painted_wooden_cabinet",
+      "wooden_display_shelves_01"
+    ],
+    "1k": [
+      "side_table_01",
+      "planter_pot_clay",
+      "ceramic_vase_01",
+      "hanging_picture_frame_01",
+      "hanging_picture_frame_02",
+      "fancy_picture_frame_01",
+      "book_encyclopedia_set_01",
+      "vintage_electric_kettle",
+      "wooden_cutting_board",
+      "wooden_bowl_01",
+      "electric_stove",
+      "desk_lamp_arm_01",
+      "wicker_basket_01",
+      "tea_set_01",
+      "mantel_clock_01",
+      "lightbulb_01",
+      "vintage_wooden_drawer_01",
+      "modern_ceiling_lamp_01",
+      "brass_vase_01",
+      "standing_picture_frame_01",
+      "wall_clock",
+      "Ukulele_01",
+      "metal_jug"
+    ]
+  },
+  "textures": {
+    "2k": [
+      "herringbone_parquet",
+      "beige_wall_001",
+      "cotton_jersey",
+      "caban",
+      "curly_teddy_natural",
+      "denim_fabric"
+    ]
+  },
+  "hdris": {
+    "1k": [
+      "cobblestone_street_night"
+    ]
+  }
+}
