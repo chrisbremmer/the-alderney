@@ -13,7 +13,13 @@ const COMMON = {
   basement: { floor: -1, pos: [columnX('stairs') + 3, floorY(-1), -2.5] },
 };
 
-// spots: { '3B': { sofa: [x, z] | [x, z, facing] }, lobby: { bench: [x, z] } }
+// spots: { '3B': { sofa: [x, z] | [x, z, facing] | [x, z, facing, 'seat'], aisle: z }, lobby: { bench: [x, z] } }
+// aisle is a clear strip across the room, so people walk round furniture, not through it.
+// A fifth value lists points to pass on the way from a spot to the aisle, such as
+// the end of a coffee table: sofa: [x, z, facing, 'seat', [[x, z]]].
+// Seats are left and reached from a step in front of them.
+export const STEP = 0.5;
+
 export function createNav(spots) {
   function place(ref) {
     const [zone, name] = ref.split('.');
@@ -29,7 +35,16 @@ export function createNav(spots) {
     if (name === 'hall') return { zone: 'corridor', apt: zone, floor, pos: [o[0], o[1], CORRIDOR_Z], facing: 0 };
     const s = spots[zone]?.[name];
     if (!s) throw new Error(`Unknown spot "${ref}"`);
-    return { zone, floor, pos: [o[0] + s[0], o[1], s[1]], facing: s[2] ?? 0 };
+    return { zone, floor, pos: [o[0] + s[0], o[1], s[1]], facing: s[2] ?? 0, seat: s[3] === 'seat', via: (s[4] ?? []).map(([x, z]) => [o[0] + x, o[1], z]) };
+  }
+
+  const front = (p) => (p.seat ? [p.pos[0] + Math.sin(p.facing) * STEP, p.pos[1], p.pos[2] + Math.cos(p.facing) * STEP] : p.pos);
+  // Points that carry someone between two places in one apartment without crossing furniture
+  function around(zone, p, q, out = [], back = []) {
+    const z = spots[zone]?.aisle, wrap = (pts) => [...out, ...pts, ...[...back].reverse()].map((pos) => (pos.pos ? pos : { pos, zone }));
+    p = out.at(-1) ?? p; q = back.at(-1) ?? q;
+    if (z == null || Math.abs(p[0] - q[0]) < 0.35) return wrap([]);
+    return wrap([[p[0], p[1], z], [q[0], p[1], z]].filter((m, i) => Math.abs((i ? q : p)[2] - z) > 0.15));
   }
 
   const isApt = (p) => /^[1-8][A-E]$/.test(p.zone);
@@ -73,7 +88,8 @@ export function createNav(spots) {
     const key = `${fromRef}>${toRef}`;
     if (cache.has(key)) return cache.get(key);
     const a = place(fromRef), b = place(toRef);
-    const pts = [{ pos: a.pos, zone: a.zone }];
+    const start = front(a), end = front(b), pts = [{ pos: start, zone: a.zone }];
+    if (isApt(a)) pts.push(...around(a.zone, start, a.zone === b.zone ? end : toLanding(a)[0].pos, a.via, a.zone === b.zone ? b.via : []));
     if (a.zone !== b.zone || (a.zone === 'corridor' && a.apt !== b.apt)) {
       const out = toLanding(a), back = toLanding(b).reverse();
       if (a.floor === b.floor) {
@@ -81,7 +97,8 @@ export function createNav(spots) {
         pts.push(...out.slice(0, -1), ...back.slice(1));
       } else pts.push(...out, ...flights(a.floor, b.floor), ...back.slice(1));
     }
-    pts.push({ pos: b.pos, zone: b.zone });
+    if (isApt(b) && a.zone !== b.zone) pts.push(...around(b.zone, toLanding(b)[0].pos, end, [], b.via));
+    pts.push({ pos: end, zone: b.zone });
     const legs = [];
     let t = 0;
     for (let i = 1; i < pts.length; i++) {
@@ -98,5 +115,5 @@ export function createNav(spots) {
     return r;
   }
 
-  return { place, route };
+  return { place, route, front };
 }

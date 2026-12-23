@@ -24,6 +24,7 @@ const shots = [
   ['read', wren({ pose: 'read', t: 3 })], ['read-near', { ...wren({ pose: 'read', t: 3 }), zoom: near }],
   ['stand', wren({ pose: 'stand', at: [0.35, 2.6, 0], turn: 0.3 })], ['walk', wren({ pose: 'walk', t: 0.3, at: [0.5, 2.2, 0], turn: 1.4 })],
   ...[0, 1, 2, 3, 4].map((test) => [`test${test}`, { ...wren({ pose: 'read', t: 3 }), zoom: [470, 410, 80, 50], test }]),
+  ...[59, 60.7, 61.4, 63, 65, 68, 69.6, 75, 124].map((clock, i) => [`clock${i}`, { people: { wren: { clock } } }]),
   ['blackout', { ...wren({ pose: 'read', t: 3 }), lights: off }], ['empty', {}],
 ];
 try {
@@ -32,7 +33,10 @@ try {
     await page.waitForFunction(() => window.ready);
     console.log('layers', (await page.evaluate((i) => window.open3(i), id)).join(', '));
     console.log('bones', (await page.evaluate(() => window.enter('wren'))).length);
-    for (const [name, o] of shots.filter(([n]) => (only ? n.startsWith(only) : !n.startsWith('test')))) {
+    const problems = await page.evaluate((s) => window.story(s), { people: { wren: { name: 'Wren', home: '3B' } }, spots: { '3B': { sofa: [-1.06, -3.6, 0.06, 'seat', [[0.45, -2.95]]], plants: [-1.7, -1.6, -1.9], aisle: -1.9 } },
+      tracks: { wren: [{ t: '6:00', at: '3B.sofa', do: 'read' }, { t: '6:01', at: '3B.plants', do: 'water' }, { t: '6:02', at: '3B.sofa', do: 'read' }] } });
+    if (problems.length) console.log('PROBLEMS', problems);
+    for (const [name, o] of shots.filter(([n]) => (only ? n.startsWith(only) : !/^(test|clock)/.test(n)))) {
       const ms = await page.evaluate((x) => window.draw(x), o);
       await page.screenshot({ path: path.join(out, `${id}-web-${name}.png`) });
       console.log(name, ms, 'ms a frame');
