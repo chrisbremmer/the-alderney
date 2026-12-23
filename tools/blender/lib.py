@@ -349,7 +349,7 @@ def render(path):
     print('RENDERED', path, f'{time.time() - t:.1f}s')
 
 
-def layers(folder):
+def layers(folder, near=0.5, far=12.0):
     """Render every light group on its own, plus depth, for relighting in the browser.
     A pixel is (value ** 2) * scale in linear light, which keeps shadow detail in 8 bits."""
     import json, time
@@ -402,6 +402,35 @@ def layers(folder):
         save(g, np.sqrt(np.minimum(a / scale[g], 1)), 92)
         print('LAYER', g, f'{time.time() - t:.1f}s', 'scale', round(scale[g], 2), os.path.getsize(os.path.join(folder, g + '.webp')) // 1024, 'KB')
 
+    # Plain surface colours, lit by nothing, so a torch or candle can light the room live
+    for o in lights:
+        o.hide_render = True
+    sky.default_value = 0
+    for mt in bpy.data.materials:
+        if not mt.use_nodes:
+            continue
+        n, l = mt.node_tree.nodes, mt.node_tree.links
+        out = next((x for x in n if x.type == 'OUTPUT_MATERIAL'), None)
+        if not out or mt.name.startswith('pane'):
+            continue
+        em, pr = n.new('ShaderNodeEmission'), next((x for x in n if x.type == 'BSDF_PRINCIPLED'), None)
+        em.inputs[0].default_value = (0.5, 0.5, 0.5, 1)
+        if pr:
+            b = pr.inputs['Base Color']
+            if b.is_linked:
+                l.new(b.links[0].from_socket, em.inputs[0])
+            else:
+                em.inputs[0].default_value = b.default_value
+            a = pr.inputs['Alpha']
+            if a.is_linked:  # cut-out leaves stay cut out
+                tr, mx = n.new('ShaderNodeBsdfTransparent'), n.new('ShaderNodeMixShader')
+                l.new(a.links[0].from_socket, mx.inputs[0]); l.new(tr.outputs[0], mx.inputs[1]); l.new(em.outputs[0], mx.inputs[2]); l.new(mx.outputs[0], out.inputs['Surface'])
+                continue
+        l.new(em.outputs[0], out.inputs['Surface'])
+    keep = s.cycles.samples; s.cycles.samples = 16
+    save('albedo', np.sqrt(np.clip(shoot('albedo'), 0, 1)), 90)
+    s.cycles.samples = keep
+
     # Depth: distance along the view axis, 16 bits split over red and green
     m = bpy.data.materials.new('depth')
     m.use_nodes = True
@@ -411,8 +440,10 @@ def layers(folder):
     l.new(em.outputs[0], n['Material Output'].inputs['Surface'])
     bpy.context.view_layer.material_override = m
     s.cycles.samples, s.cycles.use_denoising, s.cycles.use_adaptive_sampling, s.cycles.filter_width = 1, False, False, 0.01
+    for o in s.objects:  # people stand behind glass, so glass has no depth of its own
+        if o.type == 'MESH' and any(m and m.name.startswith('pane') for m in o.data.materials):
+            o.hide_render = True
     d = shoot('depth')[..., 0]
-    near, far = 0.5, 12.0
     q = np.round(np.clip((d - near) / (far - near), 0, 1) * 65535)
     q[d <= 0] = 65535
     save('depth', np.dstack([np.floor(q / 256) / 255, (q % 256) / 255, np.zeros_like(q)]), None)

@@ -1,0 +1,4 @@
+{
+  "models": { "2k": ["street_lamp_01", "fire_hydrant", "covered_car", "tree_small_02", "modular_fire_escape", "painted_wooden_bench"] },
+  "textures": { "2k": ["red_brick_03", "brick_wall_006", "dark_brick_wall", "white_sandstone_blocks_02", "snow_02", "asphalt_snow", "concrete_pavement"] }
+}

@@ -32,7 +32,7 @@ window.draw = ({ lights = {}, sway = [0, 0], t = 0, people = {}, zoom, test = 0 
   }
   plate.shadows(caps);
   if (zoom) plate.camera.setViewOffset(innerWidth, innerHeight, ...zoom); else plate.camera.clearViewOffset();
-  plate.sync();
+  plate.sync(); for (const c of Object.values(cast)) c.uniforms.viewer.value.copy(plate.camera.position);
   const gl = renderer.getContext(), px = new Uint8Array(4), a = performance.now();
   for (let i = 0; i < 10; i++) { post.render(scene, plate.camera, t); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
   return +((performance.now() - a) / 10).toFixed(1);

@@ -447,13 +447,13 @@ def _tucked(v, f):
     return np.clip(out, 0, 1)
 
 
-def export(look, name, seed=1):
+def export(look, name, seed=1, far=False):
     """One merged mesh in the rest pose, with bone weights, for posing in the browser.
     Per vertex, 24 bytes: position 3 x int16 (over 2 m), part and padding, normal 3 x int8 + pad,
     colour 3 x uint8 (square root) + pad, 4 bone indexes, 4 weights."""
     import json
     from mathutils import kdtree
-    look = {**look, 'hair': {**look['hair'], 'count': int(look['hair']['count'] * 0.3), 'width': look['hair']['width'] * 1.9}}
+    look = {**look, 'hair': {**look['hair'], 'count': int(look['hair']['count'] * (0.045 if far else 0.3)), 'width': look['hair']['width'] * (5 if far else 1.9)}}
     rig, parts = person(look, 'rest', seed)
     bones = [b.name for b in rig.data.bones]
     body = parts[0]
@@ -465,9 +465,9 @@ def export(look, name, seed=1):
             if m.type == 'ARMATURE':
                 m.show_viewport = False
             if m.type == 'MULTIRES':
-                m.levels = 1
+                m.levels = 0 if far else 1
             if m.type == 'SUBSURF':
-                m.levels = 1 if n in ('sweater', 'trousers') else 0
+                m.levels = 1 if not far and n in ('sweater', 'trousers') else 0
             if m.type == 'SOLIDIFY':
                 m.show_viewport = False
     # Simulated cloth settles into tiny crumples that flash as she moves: relax them
@@ -517,6 +517,7 @@ def export(look, name, seed=1):
         V.append(r); F.append((tri + at).astype('<u4')); at += n
         e.to_mesh_clear()
     out = os.path.join(ROOT, 'people'); os.makedirs(out, exist_ok=True)
+    name += '-far' if far else ''
     v, f = np.concatenate(V), np.concatenate(F)
     v['x'] = np.round(_tucked(v, f) * 255)
     with open(os.path.join(out, name + '.bin'), 'wb') as h:

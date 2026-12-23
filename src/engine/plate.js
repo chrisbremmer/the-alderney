@@ -9,13 +9,14 @@ void main() {
   u = uv; z = at(uv);
   vec3 p = vec3((uv - .5) * 2. / focal * z, -z);
   vec4 w = roomCam * vec4(p, 1.); vW = w.xyz;
-  gl_Position = projectionMatrix * viewMatrix * w;
+  gl_Position = projectionMatrix * modelViewMatrix * w;
 }`;
 const CAPS = 12;
+export const DYN = 4;
 // People block each lamp's light with soft capsule shadows, and darken what they touch.
 const fragment = (n, lamps) => /* glsl */ `
 varying vec2 u; varying vec3 vW; uniform sampler2D ${Array.from({ length: n }, (_, i) => `l${i}`).join(', ')}, depthMap; uniform vec3 gain[${n}];
-uniform vec2 range, focal; uniform mat4 roomCam, viewProj; uniform vec4 capA[${CAPS}], capB[${CAPS}]; uniform int caps;
+uniform vec2 range, focal; uniform mat4 roomCam, viewProj, modelM; uniform sampler2D albedo; uniform vec3 dynAt[${DYN}], dynColor[${DYN}], dynDir[${DYN}]; uniform float dynCone[${DYN}]; uniform int dyn; uniform vec3 low, high, gapLow, gapHigh; uniform float gap; uniform vec4 capA[${CAPS}], capB[${CAPS}]; uniform int caps;
 float shade(vec3 p, vec3 l) {
   vec3 d = l - p; float len = length(d), lit = 1.; d /= len;
   for (int i = 0; i < ${CAPS}; i++) { if (i >= caps) break;
@@ -35,10 +36,20 @@ float touch(vec3 p) { float o = 1.;
   return o; }
 void main() {
   vec2 dd = texture2D(depthMap, u).rg * 255.; float z = range.x + (dd.r * 256. + dd.g) / 65535. * (range.y - range.x);
+  if (z > range.y * .9995) discard; // a hole: something else shows through
   vec3 w = (roomCam * vec4((u - .5) * 2. / focal * z, -z, 1.)).xyz; vec4 clip = viewProj * vec4(w, 1.);
+  if (any(lessThan(w, low)) || any(greaterThan(w, high))) discard;
+  // The window being looked through melts away
+  if (gap > 0. && all(greaterThan(w, gapLow)) && all(lessThan(w, gapHigh)) && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) < gap) discard;
   gl_FragDepth = clamp(clip.z / clip.w * .5 + .5, 0., 1.);
   vec3 c = vec3(0.), s; float ao = caps > 0 ? touch(w) : 1.;
   ${Array.from({ length: n }, (_, i) => `s = texture2D(l${i}, u).rgb; c += s * s * gain[${i}]${lamps[i].length ? ` * (caps > 0 ? mix(.3, 1., (${lamps[i].map((l) => `shade(w, vec3(${l.at.map((v) => v.toFixed(3)).join(', ')})) * ${l.share.toFixed(3)}`).join(' + ')})) : 1.)` : ''};`).join('\n  ')}
+  if (dyn > 0) { // torches, phones and candles light the real surface colours
+    vec3 al = texture2D(albedo, u).rgb, nrm = normalize(cross(dFdx(w), dFdy(w))); al *= al; if (dot(nrm, cameraPosition - (modelM * vec4(w, 1.)).xyz) < 0.) nrm = -nrm;
+    for (int i = 0; i < ${DYN}; i++) { if (i >= dyn) break; vec3 l = dynAt[i] - w; float q = dot(l, l); l /= sqrt(q);
+      float cone = dynCone[i] > 0. ? smoothstep(dynCone[i], mix(dynCone[i], 1., .45), dot(-l, dynDir[i])) : 1.;
+      c += al * dynColor[i] * (.12 + .88 * max(dot(nrm, l), 0.)) * cone / max(q, .02) / 3.14159; }
+  }
   gl_FragColor = vec4(c * ao, 1.);
 }`;
 
@@ -46,33 +57,36 @@ const load = (url) => new Promise((ok, no) => new THREE.TextureLoader().load(url
   t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; ok(t);
 }, undefined, () => no(new Error(`Could not load ${url}`))));
 
-export async function loadPlate(base) {
+export async function loadPlate(base, { box = [[-999, -999, -999], [999, 999, 999]], grid = [480, 300], reachable = true } = {}) {
   const r = await fetch(`${base}/room.json`);
   if (!r.ok) throw new Error(`Could not load ${base}/room.json`);
   const info = await r.json(), names = Object.keys(info.layers), [w, h] = info.size;
-  const lamps = await fetch(`${base}/lamps.json`).then((q) => (q.ok ? q.json() : []));
+  const lamps = await (reachable ? fetch(`${base}/lamps.json`).then((q) => (q.ok ? q.json() : [])) : []);
   // How much of each lamp reaches each part of the room: four lamps to a texture.
-  const raw = new Uint8Array(await fetch(`${base}/reach.bin`).then((q) => { if (!q.ok) throw new Error(`Could not load ${base}/reach.bin`); return q.arrayBuffer(); })), cells = 20 * 16 * 10;
+  const raw = new Uint8Array(!reachable ? [] : await fetch(`${base}/reach.bin`).then((q) => { if (!q.ok) throw new Error(`Could not load ${base}/reach.bin`); return q.arrayBuffer(); })), cells = 20 * 16 * 10;
   const reach = [0, 1].map((k) => {
     const d = new Uint8Array(cells * 4);
-    for (let i = 0; i < cells; i++) for (let j = 0; j < 4; j++) d[i * 4 + j] = raw[(k * 4 + j) * cells + i] ?? 0;
+    for (let i = 0; i < cells; i++) for (let j = 0; j < 4; j++) d[i * 4 + j] = raw[(k * 4 + j) * cells + i] ?? 255;
     const t = new THREE.Data3DTexture(d, 20, 16, 10); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
   });
   const byLayer = names.map((n) => { const l = lamps.filter((x) => x.group === n && x.group !== 'night'), sum = l.reduce((a, x) => a + x.watts, 0); return l.map((x) => ({ ...x, share: x.watts / sum })); });
+  const albedo = await load(`${base}/albedo.webp`).catch(() => null);
   const [depth, ...maps] = await Promise.all([load(`${base}/depth.png`), ...names.map((n) => load(`${base}/${n}.webp`))]);
   depth.minFilter = depth.magFilter = THREE.NearestFilter;
   const cam = new THREE.Matrix4().set(...info.camera.matrix.flat());
   const uniforms = {
     depthMap: { value: depth }, range: { value: new THREE.Vector2(...info.depth) }, texel: { value: new THREE.Vector2(1 / w, 1 / h) },
     focal: { value: new THREE.Vector2(info.camera.fx, info.camera.fy) }, roomCam: { value: cam },
+    low: { value: new THREE.Vector3(...box[0]) }, high: { value: new THREE.Vector3(...box[1]) }, gap: { value: 0 }, gapLow: { value: new THREE.Vector3() }, gapHigh: { value: new THREE.Vector3() },
+    dyn: { value: 0 }, dynAt: { value: Array.from({ length: DYN }, () => new THREE.Vector3()) }, dynColor: { value: Array.from({ length: DYN }, () => new THREE.Vector3()) }, dynDir: { value: Array.from({ length: DYN }, () => new THREE.Vector3(0, 0, -1)) }, dynCone: { value: new Array(DYN).fill(0) }, albedo: { value: albedo }, modelM: { value: new THREE.Matrix4() },
     viewProj: { value: new THREE.Matrix4() }, caps: { value: 0 }, capA: { value: Array.from({ length: CAPS }, () => new THREE.Vector4()) }, capB: { value: Array.from({ length: CAPS }, () => new THREE.Vector4()) },
     gain: { value: names.map(() => new THREE.Vector3(1, 1, 1)) },
   };
   maps.forEach((t, i) => { uniforms[`l${i}`] = { value: t }; });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 480, 300), new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment(names.length, byLayer), uniforms }));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, ...grid), new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment(names.length, byLayer), uniforms }));
   mesh.frustumCulled = false;
   const camera = new THREE.PerspectiveCamera((2 * Math.atan(1 / info.camera.fy) * 180) / Math.PI, w / h, 0.05, 40);
-  const sync = () => { camera.updateMatrixWorld(); uniforms.viewProj.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); };
+  const sync = (cam2 = camera) => { cam2.updateMatrixWorld(); mesh.updateWorldMatrix(true, false); uniforms.modelM.value.copy(mesh.matrixWorld); uniforms.viewProj.value.multiplyMatrices(cam2.projectionMatrix, cam2.matrixWorldInverse).multiply(mesh.matrixWorld); };
   const aim = (sx = 0, sy = 0) => {
     camera.matrixAutoUpdate = true;
     cam.decompose(camera.position, camera.quaternion, new THREE.Vector3());
@@ -90,7 +104,10 @@ export async function loadPlate(base) {
     for (let k = 0; k < d.length; k += 4) for (let j = 0; j < 3; j++) c[j] += (d[k + j] / 255) ** 2;
     glow[n] = new THREE.Vector3(...c).multiplyScalar(info.layers[n] / 160);
   });
-  return { mesh, camera, names, aim, sync, lamps, glow, reach,
+  return { mesh, info, uniforms, camera, names, aim, sync, lamps, glow, reach,
     light: (levels) => names.forEach((n, i) => uniforms.gain.value[i].setScalar(info.layers[n] * (levels[n] ?? 1))),
+    // list: [{ at, color, dir, cone }] in the room's own coordinates; cone is the cosine of a torch's edge
+    torches: (list) => { uniforms.dyn.value = albedo ? Math.min(DYN, list.length) : 0; list.slice(0, DYN).forEach((d, i) => { uniforms.dynAt.value[i].set(...d.at); uniforms.dynColor.value[i].set(...d.color); uniforms.dynDir.value[i].set(...(d.dir ?? [0, 0, -1])); uniforms.dynCone.value[i] = d.cone ?? 0; }); },
+    dispose: () => { [depth, albedo, ...maps, ...reach].forEach((x) => x?.dispose()); mesh.geometry.dispose(); mesh.material.dispose(); },
     shadows: (list) => { uniforms.caps.value = Math.min(CAPS, list.length); list.slice(0, CAPS).forEach(([a, b, r], i) => { uniforms.capA.value[i].set(a.x, a.y, a.z, r); uniforms.capB.value[i].set(b.x, b.y, b.z, r); }); } };
 }

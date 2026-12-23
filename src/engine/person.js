@@ -10,13 +10,13 @@ varying vec3 vN, vW, vR, vRN, vC; varying float vPart, vOpen;
 void main() {
   mat4 m = place * (bones[int(bi.x)] * bw.x + bones[int(bi.y)] * bw.y + bones[int(bi.z)] * bw.z + bones[int(bi.w)] * bw.w);
   vec4 w = m * vec4(position, 1.); vW = w.xyz; vN = mat3(m) * normal; vR = position; vRN = normal; vC = tone * tone; vPart = part; vOpen = open;
-  gl_Position = projectionMatrix * viewMatrix * w;
+  gl_Position = projectionMatrix * modelViewMatrix * w;
 }`;
 const fragment = /* glsl */ `
 precision highp sampler3D;
 varying vec3 vN, vW, vR, vRN, vC; varying float vPart, vOpen;
 uniform sampler3D reachA, reachB; uniform sampler2D sh0, sh1; uniform mat4 shM[2]; uniform int shL[2]; uniform vec3 shP[2];
-uniform vec3 lampAt[${LAMPS}], lampColor[${LAMPS}], ambient; uniform int test;
+uniform vec3 lampAt[${LAMPS}], lampColor[${LAMPS}], ambient, viewer; uniform int test;
 float h(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float noise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(mix(h(i), h(i + vec3(1, 0, 0)), f.x), mix(h(i + vec3(0, 1, 0)), h(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h(i + vec3(0, 0, 1)), h(i + vec3(1, 0, 1)), f.x), mix(h(i + vec3(0, 1, 1)), h(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
@@ -42,7 +42,7 @@ float held(sampler2D m, mat4 M, vec3 from, vec3 n) { // is another part of her i
 }
 void main() {
   int k = int(vPart + .5); vec3 rp = (vW - vec3(-2.6, 0., 0.)) / vec3(5.2, 4.4, 2.9); vec4 ra = texture(reachA, rp), rb = texture(reachB, rp);
-  vec3 gn = normalize(vN); vec3 v = normalize(cameraPosition - vW), n = normalize(vN);
+  vec3 gn = normalize(vN); vec3 v = normalize(viewer - vW), n = normalize(vN);
   if (dot(n, v) < 0. && k == 2) n = -n;
   float d = height(k), fade = clamp(1.4 - length(fwidth(vR)) * 420., 0., 1.);
   vec3 dx = dFdx(vW), dy = dFdy(vW), r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1), amt = (k == 3 || k == 5 ? .0009 : k == 4 ? .0003 : .00012) * fade; if (test == 1) amt = 0.;
@@ -72,7 +72,8 @@ const depthFragment = 'varying vec3 vW; uniform vec3 eye; void main() { gl_FragC
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), RAD = Math.PI / 180;
 
-export async function loadPerson(base, name) {
+export async function loadPerson(base, name, kind = '') {
+  name += kind;
   const [info, bin] = await Promise.all([fetch(`${base}/${name}.json`).then((r) => r.json()), fetch(`${base}/${name}.bin`).then((r) => r.arrayBuffer())]);
   const n = info.vertices, g = new THREE.BufferGeometry();
   const i16 = new THREE.InterleavedBuffer(new Int16Array(bin, 0, n * 12), 12), i8 = new THREE.InterleavedBuffer(new Int8Array(bin, 0, n * 24), 24), u8 = new THREE.InterleavedBuffer(new Uint8Array(bin, 0, n * 24), 24);
@@ -86,7 +87,7 @@ export async function loadPerson(base, name) {
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(bin, n * 24, info.indices), 1));
   const uniforms = {
     bones: { value: Array.from({ length: BONES }, () => new THREE.Matrix4()) }, place: { value: new THREE.Matrix4() },
-    lampAt: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3(0, 0, -99)) }, lampColor: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) }, ambient: { value: new THREE.Vector3() }, eye: { value: new THREE.Vector3() }, test: { value: 0 },
+    lampAt: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3(0, 0, -99)) }, lampColor: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) }, ambient: { value: new THREE.Vector3() }, eye: { value: new THREE.Vector3() }, test: { value: 0 }, viewer: { value: new THREE.Vector3() },
     reachA: { value: null }, reachB: { value: null }, sh0: { value: null }, sh1: { value: null }, shM: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, shL: { value: [-1, -1] }, shP: { value: [new THREE.Vector3(), new THREE.Vector3()] },
   };
   const main = new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms, side: THREE.DoubleSide });
@@ -99,13 +100,14 @@ export async function loadPerson(base, name) {
   const world = uniforms.bones.value;
   return {
     mesh, shadow, uniforms, info,
+    dispose: () => { g.dispose(); main.dispose(); shadow.dispose(); maps.forEach((m) => m.dispose()); },
     // Her own shadow from the two lamps that light her most.
     selfShadow(renderer, lamps, levels) {
       const u = uniforms, mid = this.bone('spine'), keep = mesh.parent, was = renderer.getClearColor(new THREE.Color()), wasA = renderer.getClearAlpha();
       const best = lamps.map((l, i) => [i, l.group === 'night' ? 0 : ((levels[l.group] ?? 1) * l.watts) / mid.distanceToSquared(new THREE.Vector3(...l.at))]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 2);
       u.shL.value = [best[0]?.[0] ?? -1, best[1]?.[0] ?? -1];
       if (!best.length) return;
-      shScene.add(mesh); mesh.material = shadow; renderer.setClearColor(far, 1);
+      const at = mesh.position.clone(); mesh.position.set(0, 0, 0); shScene.add(mesh); mesh.material = shadow; renderer.setClearColor(far, 1);
       best.forEach(([i], k) => {
         shCam.position.set(...lamps[i].at); shCam.up.set(0.01, 0.02, 1); shCam.lookAt(mid);
         shCam.fov = Math.min(150, (2 * Math.atan(1.02 / Math.max(0.3, shCam.position.distanceTo(mid))) * 180) / Math.PI); shCam.updateProjectionMatrix(); shCam.updateMatrixWorld();
@@ -113,7 +115,7 @@ export async function loadPerson(base, name) {
         u[`sh${k}`].value = null; renderer.setRenderTarget(maps[k]); renderer.clear(); renderer.render(shScene, shCam);
       });
       best.forEach((_, k) => { u[`sh${k}`].value = maps[k].texture; });
-      mesh.material = main; renderer.setClearColor(was, wasA); renderer.setRenderTarget(null); keep?.add(mesh);
+      mesh.material = main; renderer.setClearColor(was, wasA); renderer.setRenderTarget(null); mesh.position.copy(at); keep?.add(mesh);
     },
     // at: [x, y, z] of the floor point. facing: turn about z, 0 = towards the street.
     pose(angles, at, facing) {
