@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withPage } from '../tools/browser.mjs';
 
-test('uses the GPU and reports page errors', { timeout: 40000 }, async () => {
+// Waiting for a free slot can take minutes when rooms are rendering, so only the browser's own work is timed.
+const QUEUE = 1200000;
+
+test('uses the GPU and reports page errors', { timeout: QUEUE }, async () => {
   await withPage(async (page, errors) => {
     await page.setContent('<canvas></canvas><script>setTimeout(() => { throw new Error("seen") })</script>');
     const gpu = await page.evaluate(() => {
@@ -15,11 +18,11 @@ test('uses the GPU and reports page errors', { timeout: 40000 }, async () => {
   });
 });
 
-test('a stuck page ends at the deadline', { timeout: 30000 }, async () => {
-  const t = Date.now();
+test('a stuck page ends at the deadline', { timeout: QUEUE }, async () => {
+  let t = 0;
   await assert.rejects(
-    withPage(async (page) => { await page.setContent('<p>x</p>'); await page.evaluate(() => { for (;;); }); }, { deadline: 3000 }),
+    withPage(async (page) => { await page.setContent('<p>x</p>'); await page.evaluate(() => { for (;;); }); }, { deadline: 3000, onStart: () => { t = Date.now(); } }),
     /deadline/,
   );
-  assert.ok(Date.now() - t < 20000);
+  assert.ok(t > 0 && Date.now() - t < 20000);
 });

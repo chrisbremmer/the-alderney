@@ -21,6 +21,8 @@ const COMMON = {
 export const STEP = 0.5;
 
 export function createNav(spots) {
+  // Front doors stand right of centre unless a room says otherwise
+  const doorway = (zone) => aptOrigin(zone)[0] + (spots[zone]?.doorX ?? 0.68);
   function place(ref) {
     const [zone, name] = ref.split('.');
     if (COMMON[zone]) {
@@ -31,8 +33,8 @@ export function createNav(spots) {
       return { zone, floor: base.floor, pos: [base.pos[0] + s[0], base.pos[1], base.pos[2] + s[1]], facing: s[2] ?? 0 };
     }
     const o = aptOrigin(zone), { floor } = parseApt(zone);
-    if (name === 'door') return { zone, floor, pos: [o[0], o[1], DOOR_Z + 0.35], facing: Math.PI };
-    if (name === 'hall') return { zone: 'corridor', apt: zone, floor, pos: [o[0], o[1], CORRIDOR_Z], facing: 0 };
+    if (name === 'door') return { zone, floor, pos: [doorway(zone), o[1], DOOR_Z + 0.35], facing: Math.PI };
+    if (name === 'hall') return { zone: 'corridor', apt: zone, floor, pos: [doorway(zone), o[1], CORRIDOR_Z], facing: 0 };
     const s = spots[zone]?.[name];
     if (!s) throw new Error(`Unknown spot "${ref}"`);
     return { zone, floor, pos: [o[0] + s[0], o[1], s[1]], facing: s[2] ?? 0, seat: s[3] === 'seat', via: (s[4] ?? []).map(([x, z]) => [o[0] + x, o[1], z]) };
@@ -54,7 +56,7 @@ export function createNav(spots) {
     const y = floorY(p.floor), sx = columnX('stairs');
     const landing = { pos: [sx, y, CORRIDOR_Z], zone: 'stairs' };
     if (isApt(p)) {
-      const x = aptOrigin(p.zone)[0];
+      const x = doorway(p.zone);
       return [
         { pos: [x, y, DOOR_Z + 0.35], zone: p.zone },
         { pos: [x, y, CORRIDOR_Z], zone: 'corridor' },

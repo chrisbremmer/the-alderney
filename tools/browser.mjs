@@ -7,8 +7,9 @@ import { takeSlot } from './slots.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function withPage(fn, { width = 1280, height = 800, scale = 1, deadline = 45000, slotWait = 900000, touch = false } = {}) {
+export async function withPage(fn, { width = 1280, height = 800, scale = 1, deadline = 45000, slotWait = 900000, onStart, touch = false } = {}) {
   const release = await takeSlot(slotWait);
+  onStart?.();
   let browser, timer;
   const errors = [];
   try {

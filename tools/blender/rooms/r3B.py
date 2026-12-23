@@ -1,92 +1,10 @@
 """3B: too many plants. No space left for a Christmas tree, so the big pachira is wearing the lights."""
 import math, random
 from lib import *
+from kit import *
 import people
 
-R = random.Random(3)
 CAMERA = dict(at=(0.25, -4.7, 1.62), look=(-0.02, 2.2, 1.2), lens=33)
-
-
-def shell():
-    wall = scanned('beige_wall_001', 1.6, tint=(0.15, 0.33, 0.27), sat=0.35, val=1.25, bump=1.2)
-    panel = scanned('beige_wall_001', 1.6, tint=(0.085, 0.2, 0.165), sat=0.35, bump=0.6, rough_add=-0.25)
-    trim = scanned('beige_wall_001', 1.2, tint=(0.86, 0.78, 0.62), sat=0.6, val=1.1, bump=0.5, rough_add=-0.2)
-    ceil = scanned('beige_wall_001', 2.2, tint=(0.93, 0.88, 0.78), sat=0.4, val=1.15, bump=0.8)
-    floor = scanned('herringbone_parquet', 1.5, tint=(0.78, 0.6, 0.45), val=0.85, rough_add=0.05, bump=0.8)
-    box('floor', (W, D, 0.1), (0, D / 2, -0.1), floor, 0)
-    box('ceiling', (W, D, 0.1), (0, D / 2, H), ceil, 0)
-    box('back', (W, 0.1, H), (0, D + 0.05, 0), wall, 0)
-    for s in (-1, 1):
-        box('side', (0.1, D, H), (s * (W / 2 + 0.05), D / 2, 0), wall, 0)
-
-    def run(z, h, t, m, b=0.006):  # trim along the back and both sides
-        box('trim', (W, t, h), (0, D - t / 2, z), m, b)
-        for s in (-1, 1):
-            box('trim', (t, D, h), (s * (W / 2 - t / 2), D / 2, z), m, b)
-    run(0, 0.92, 0.012, panel, 0)
-    run(0, 0.17, 0.026, trim); run(0.17, 0.02, 0.018, trim)
-    run(0.9, 0.05, 0.034, trim); run(0.95, 0.018, 0.05, trim)
-    run(H - 0.05, 0.05, 0.13, trim, 0.02); run(H - 0.1, 0.05, 0.08, trim, 0.02); run(H - 0.15, 0.05, 0.035, trim, 0.01)
-    # Raised panels below the rail
-    for x in (-2.12, -1.3, -0.48, 1.62, 2.3):
-        w, z0, z1, t = (0.7 if x < 1.6 else 0.56), 0.26, 0.82, 0.022
-        for dx in (-w / 2, w / 2):
-            box('mould', (t, 0.014, z1 - z0), (x + dx, D - 0.018, z0), panel, 0.005)
-        for z in (z0, z1 - t):
-            box('mould', (w, 0.014, t), (x, D - 0.018, z), panel, 0.005)
-    return trim
-
-
-def door(trim, x=0.68):
-    paint = scanned('beige_wall_001', 0.9, tint=(0.42, 0.115, 0.045), sat=0.7, val=1.1, bump=0.4, rough_add=-0.35)
-    brass = material('brass', (0.72, 0.47, 0.16), 0.24, 1.0)
-    for s in (-1, 1):
-        box('jamb', (0.1, 0.07, 2.12), (x + s * 0.48, D - 0.035, 0), trim, 0.012)
-    box('lintel', (1.16, 0.085, 0.13), (x, D - 0.042, 2.08), trim, 0.014)
-    box('door', (0.86, 0.045, 2.08), (x, D - 0.03, 0), paint, 0.004)
-    for z, h in ((0.16, 0.62), (0.9, 0.42), (1.42, 0.54)):
-        for s in (-1, 1):
-            cx = x + s * 0.2
-            for dx in (-0.145, 0.145):
-                box('stile', (0.02, 0.018, h), (cx + dx, D - 0.058, z), paint, 0.006)
-            for dz in (0, h - 0.02):
-                box('rail', (0.31, 0.018, 0.02), (cx, D - 0.058, z + dz), paint, 0.006)
-            box('field', (0.23, 0.012, h - 0.09), (cx, D - 0.056, z + 0.045), paint, 0.008)
-    lathe('knob', [(0, 0), (0.028, 0), (0.028, 0.006), (0.011, 0.012), (0.011, 0.035), (0.027, 0.05), (0.03, 0.065), (0.02, 0.08), (0, 0.083)], (x - 0.35, D - 0.055, 1.0), brass, 32).rotation_euler = (math.pi / 2, 0, 0)
-
-
-def soil(at, r):
-    lathe('soil', [(0, 0.008), (r * 0.6, 0.012), (r, 0)], at, material('soil', (0.022, 0.013, 0.008), 0.95), 24)
-
-
-def potted(asset, pick, at, height, pot=0.24, turn=0.0, glaze=None):
-    """A specimen in a clay pot. pot = pot diameter."""
-    s = pot / 0.27
-    for o in place('planter_pot_clay', at, turn, s):
-        if glaze:
-            o.data = o.data.copy(); o.data.materials.clear(); o.data.materials.append(glaze)
-    top = 0.215 * s * 0.86
-    soil((at[0], at[1], at[2] + top), pot * 0.4)
-    place(asset, (at[0], at[1], at[2] + top - 0.005), turn, height=height, pick=pick)
-
-
-def fairy_lights(name, pts, color, bulb=0.0075, every=0.085, strength=60, watts=0.16):
-    wire = material('wire', (0.012, 0.03, 0.016), 0.5)
-    tube(name, pts, 0.0016, wire)
-    g, m = group('string'), glow('bulb', color, strength)
-    out, run = [], 0.0
-    for a, b in zip(pts, pts[1:]):
-        a, b = Vector(a), Vector(b)
-        L = (b - a).length
-        while run < L:
-            out.append(a.lerp(b, run / L)); run += every
-        run -= L
-    for i, p in enumerate(out):
-        o = lathe('bulb', [(0, -bulb * 1.7), (bulb * 0.8, -bulb), (bulb, 0), (bulb * 0.5, bulb * 1.3), (0, bulb * 1.5)], p + Vector((0, 0, -0.012)), m, 10)
-        o.lightgroup = g
-        o.visible_diffuse = False  # the small lamps below light the room, with far less noise
-        if i % 6 == 3:
-            lamp('string:pt', p + Vector((0, -0.03, -0.03)), watts * 6, color, 0.03)
 
 
 def build(cast=True):
@@ -258,8 +176,5 @@ def build(cast=True):
         box('grow strip', (0.03, 1.0, 0.012), (-2.2, 1.75, z), glow('grow', (1.0, 0.22, 0.7), 6), 0.004).lightgroup = group('grow')
         lamp('grow', (-2.22, 1.75, z - 0.01), 5, (1.0, 0.2, 0.68), kind='AREA', size=(0.1, 0.95))
     fairy_lights('wall lights', [(-2.5, D - 0.05, 2.62), (-1.9, D - 0.05, 2.44), (-1.2, D - 0.05, 2.6), (-0.4, D - 0.05, 2.42), (0.4, D - 0.05, 2.58), (1.2, D - 0.05, 2.42), (2.0, D - 0.05, 2.6), (2.52, D - 0.05, 2.5)], kelvin(2700), watts=0.3)
-    lamp('night', (0, -0.9, 1.9), 17, (0.36, 0.56, 1.0), kind='AREA', size=(5.0, 2.4), rot=(math.pi / 2 - 0.12, 0, 0)).visible_camera = False
-    w = bpy.data.worlds.new('w'); bpy.context.scene.world = w; w.use_nodes = True
-    w.node_tree.nodes['Background'].inputs[0].default_value = (0.012, 0.02, 0.045, 1)
-    w.lightgroup = group('night')
+    outside()
     camera(**CAMERA)
