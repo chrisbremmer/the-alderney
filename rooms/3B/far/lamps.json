@@ -1,6 +1,51 @@
 [
  {
-  "group": "string",
+  "group": "lamp",
+  "at": [
+   1.98,
+   2.64,
+   1.36
+  ],
+  "watts": 70.0,
+  "color": [
+   1.0,
+   0.43,
+   0.136
+  ],
+  "kind": "POINT"
+ },
+ {
+  "group": "candles",
+  "at": [
+   -0.86,
+   2.05,
+   0.485
+  ],
+  "watts": 2.6,
+  "color": [
+   1.0,
+   0.234,
+   0.0
+  ],
+  "kind": "POINT"
+ },
+ {
+  "group": "candles",
+  "at": [
+   -0.79,
+   2.09,
+   0.455
+  ],
+  "watts": 2.6,
+  "color": [
+   1.0,
+   0.234,
+   0.0
+  ],
+  "kind": "POINT"
+ },
+ {
+  "group": "tree",
   "at": [
    -0.117,
    4.101,
@@ -15,7 +60,7 @@
   "kind": "POINT"
  },
  {
-  "group": "string",
+  "group": "tree",
   "at": [
    1.853,
    3.472,
@@ -30,7 +75,7 @@
   "kind": "POINT"
  },
  {
-  "group": "lamp",
+  "group": "kitchen",
   "at": [
    -2.18,
    3.98,
