@@ -9,10 +9,11 @@ const LOCKS = path.join(os.tmpdir(), 'the-alderney-heavy-slots');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
-// First come, first served, except that quick jobs (browser checks) go ahead of renders.
-export async function takeSlot(waitMs, quick = false) {
+// First come, first served within a rank: 0 for browser checks, 1 for finished rooms, 2 for everything else.
+export async function takeSlot(waitMs, rank = 2) {
+  if (typeof rank === 'boolean') rank = rank ? 0 : 2;
   const line = path.join(LOCKS, 'line'); fs.mkdirSync(line, { recursive: true });
-  const until = Date.now() + waitMs, ticket = `${quick ? 0 : 1}-${String(Date.now()).padStart(15, '0')}-${process.pid}`;
+  const until = Date.now() + waitMs, ticket = `${rank}-${String(Date.now()).padStart(15, '0')}-${process.pid}`;
   fs.writeFileSync(path.join(line, ticket), ''); const leave = () => fs.rmSync(path.join(line, ticket), { force: true });
   try { const release = await wait(line, ticket, until, waitMs); return release; } finally { leave(); }
 }
