@@ -1,5 +1,6 @@
 // A room rendered offline, one image per lamp, rebuilt here as a relief so it
 // has real depth. Light adds up, so any mix of lamps is still exact.
+import { STAIR_W, columnX } from './layout.js';
 import * as THREE from 'three';
 
 // Up close a room is a relief, pushed out by its depth. From elsewhere, relief tears where
@@ -57,9 +58,10 @@ void main() {
   ${Array.from({ length: n }, (_, i) => `s = texture2D(l${i}, u).rgb; c += s * s * gain[${i}]${lamps[i].length ? ` * (caps > 0 ? mix(.3, 1., (${lamps[i].map((l) => `shade(w, vec3(${l.at.map((v) => v.toFixed(3)).join(', ')})) * ${l.share.toFixed(3)}`).join(' + ')})) : 1.)` : ''};`).join('\n  ')}
   if (dyn > 0) { // torches, phones and candles light the real surface colours
     vec3 al = texture2D(albedo, u).rgb, nrm = normalize(cross(dFdx(w), dFdy(w))); al *= al; if (dot(nrm, cameraPosition - (modelM * vec4(w, 1.)).xyz) < 0.) nrm = -nrm;
-    for (int i = 0; i < ${DYN}; i++) { if (i >= dyn) break; vec3 l = dynAt[i] - w; float q = dot(l, l); l /= sqrt(q);
+    for (int i = 0; i < ${DYN}; i++) { if (i >= dyn) break;
+      ${street ? `// Light indoors stays indoors, and the same outside\n      bool inside = dynAt[i].y > -.35; if (inside != (w.y > -.35) || (inside && (abs(w.x - ${columnX('stairs').toFixed(3)}) > ${(STAIR_W / 2 + 0.05).toFixed(3)} || (w.z > 4.) != (dynAt[i].z > 4.)))) continue;` : ''} vec3 l = dynAt[i] - w; float q = dot(l, l); l /= sqrt(q);
       float cone = dynCone[i] > 0. ? smoothstep(dynCone[i], mix(dynCone[i], 1., .45), dot(-l, dynDir[i])) : 1.;
-      c += al * dynColor[i] * (.12 + .88 * max(dot(nrm, l), 0.)) * cone / max(q, .02) / 3.14159; }
+      c += al * dynColor[i] * (.12 + .88 * max(dot(nrm, l), 0.)) * cone / max(q, .02) / 3.14159${street ? ' * (inside ? exp(-l.z * l.z * q / 7.) : 1.)' : ''}; }
   }
   gl_FragColor = vec4(c * ao, 1.);
 }`;

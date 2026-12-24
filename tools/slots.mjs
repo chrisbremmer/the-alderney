@@ -9,11 +9,20 @@ const LOCKS = path.join(os.tmpdir(), 'the-alderney-heavy-slots');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
-export async function takeSlot(waitMs) {
-  fs.mkdirSync(LOCKS, { recursive: true });
-  const until = Date.now() + waitMs;
+// First come, first served, except that quick jobs (browser checks) go ahead of renders.
+export async function takeSlot(waitMs, quick = false) {
+  const line = path.join(LOCKS, 'line'); fs.mkdirSync(line, { recursive: true });
+  const until = Date.now() + waitMs, ticket = `${quick ? 0 : 1}-${String(Date.now()).padStart(15, '0')}-${process.pid}`;
+  fs.writeFileSync(path.join(line, ticket), ''); const leave = () => fs.rmSync(path.join(line, ticket), { force: true });
+  try { const release = await wait(line, ticket, until, waitMs); return release; } finally { leave(); }
+}
+// How many living jobs stand before this one. Tickets of jobs that have died are thrown away.
+function ahead(line, ticket) {
+  return fs.readdirSync(line).filter((t) => t < ticket).filter((t) => { if (alive(+t.split('-')[2])) return true; fs.rmSync(path.join(line, t), { force: true }); return false; }).length;
+}
+async function wait(line, ticket, until, waitMs) {
   for (;;) {
-    for (let i = 0; i < SLOTS; i++) {
+    if (ahead(line, ticket) === 0) for (let i = 0; i < SLOTS; i++) {
       const file = path.join(LOCKS, `slot-${i}`);
       try {
         fs.writeFileSync(file, String(process.pid), { flag: 'wx' });
@@ -27,6 +36,6 @@ export async function takeSlot(waitMs) {
       }
     }
     if (Date.now() > until) throw new Error(`No free slot for heavy work after ${waitMs / 1000}s`);
-    await sleep(250);
+    await sleep(150);
   }
 }

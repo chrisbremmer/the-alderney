@@ -94,6 +94,24 @@ export async function createWorld({ canvas, sim, story, base = '.', tall = false
     return null;
   }
 
+  // How much of a carried light falls on someone. A torch points away from whoever holds it.
+  function onto(d, n, a, o) {
+    if (!d.dir) return d.color;
+    let f = 0.014;
+    if (d.by !== n) { const v = V(a.pos[0] - o.x - d.at[0], -a.pos[2] - d.at[1], a.pos[1] - o.z + 1.1 - d.at[2]).normalize(); f = 0.02 + smooth((v.dot(V(...d.dir)) - 0.72) / 0.2); }
+    return d.color.map((c) => c * f);
+  }
+  // The bright point of each torch, phone and candle, so a light can be spotted from across the street
+  const sparks = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { px: { value: 1 } },
+    vertexShader: 'attribute vec4 tint; uniform float px; varying vec3 c; void main() { c = tint.rgb; vec4 p = modelViewMatrix * vec4(position, 1.); p.z += .25; gl_Position = projectionMatrix * p; gl_PointSize = max(tint.a * px / -p.z, 3.); }',
+    fragmentShader: 'varying vec3 c; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(c * (exp(-d * d * 14.) + .12 * exp(-d * 4.)) * step(d, 1.), 1.); }' }));
+  sparks.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(48), 3)); sparks.geometry.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(64), 4)); sparks.frustumCulled = false; sparks.renderOrder = 8; scene.add(sparks);
+  function spark(list) {
+    const { position: q, tint } = sparks.geometry.attributes; list = list.slice(0, 16);
+    list.forEach(({ d, o }, i) => { const top = Math.max(...d.color), b = d.dir ? 7 : top > 1 ? 3 : 1.4; q.setXYZ(i, d.at[0] + o.x, d.at[1] + o.y, d.at[2] + o.z); tint.setXYZW(i, ...d.color.map((x) => (x / top) * b), d.dir ? 0.5 : 0.22); });
+    sparks.geometry.setDrawRange(0, list.length); q.needsUpdate = tint.needsUpdate = true; sparks.material.uniforms.px.value = (H * ratio) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+  }
+
   function draw({ t, id = null, k = 0, sway = [0, 0], pan = 0, flow = 0, grade = {} }) {
     aim(id, k, sway, pan);
     const power = mains(t), lean = id ? smooth((k - 0.35) / 0.5) : 0;
@@ -107,7 +125,7 @@ export async function createWorld({ canvas, sim, story, base = '.', tall = false
       used.set(rid, { plate: best, caps: [], lights: [], levels: levelsFor(rid, t, power) }); best.light(used.get(rid).levels);
     }
     for (const [rid, slot] of nearRooms) if (slot.ready) slot.ready.mesh.visible = rid === id && slot.ready === near;
-    const outside = [], seen = [];
+    const outside = [], beams = [], bright = [], seen = [];
     for (const n of who) {
       const a = act(sim, n, t), far = cast.get(n), inRoom = rooms.has(a.zone), hidden = ['corridor', 'away', 'roof', 'basement'].includes(a.zone) || (!inRoom && /^\d/.test(a.zone)) || (k > 0.95 && a.zone !== id);
       const close = !hidden && id && a.zone === id && k > 0.02 ? want(nearCast, n, () => addPerson(n, true), 5) : null, p = close ?? far;
@@ -117,21 +135,25 @@ export async function createWorld({ canvas, sim, story, base = '.', tall = false
       p.mesh.position.copy(o); p.uniforms.viewer.value.copy(camera.position).sub(o);
       p.pose(a.angles, [a.pos[0] - o.x, -a.pos[2], a.pos[1] - o.z], a.facing);
       seen.push([p, a, o]);
-      const c = carried(a, p, t); if (inRoom) { const u = used.get(a.zone); u.caps.push(...p.capsules()); if (c) u.lights.push(c); } else { outside.push(...p.capsules()); a.light = c; }
+      const c = carried(a, p, t); if (c) { c.by = n; bright.push({ d: c, o }); } a.who = n; if (inRoom) { const u = used.get(a.zone); u.caps.push(...p.capsules()); if (c) u.lights.push(c); } else { outside.push(...p.capsules()); if (c) {
+        beams.push(c);
+        // On the stairs a torch fills the well with light bounced off the walls it points at
+        if (c.dir && a.zone !== 'street') beams.push({ by: n, at: [a.pos[0] + c.dir[0] * 0.5 + (columnX('stairs') - a.pos[0]) * 0.45, -a.pos[2] - 0.25, a.pos[1] + 1.75], color: a.zone === 'stairs' ? [21, 17, 11] : [3, 2.4, 1.6] });
+      } }
     }
     for (const [rid, u] of used) { u.plate.shadows(rid === id || k < 0.5 ? u.caps : []); u.plate.torches(u.lights); u.plate.sync(camera); }
-    street.shadows(outside); street.sync(camera);
+    street.shadows(outside); street.torches(beams); street.sync(camera); spark(bright);
     for (const [p, a, o] of seen) {
       const u = used.get(a.zone);
       if (u) {
-        const lamps = [...u.plate.lamps.slice(0, 8 - Math.min(2, u.lights.length)), ...u.lights.slice(0, 2).map((d) => ({ at: d.at, watts: 4 * Math.PI, color: d.color, group: 'carried' }))];
+        const lamps = [...u.plate.lamps.slice(0, 8 - Math.min(2, u.lights.length)), ...u.lights.slice(0, 2).map((d) => ({ at: d.at, watts: 4 * Math.PI, color: onto(d, a.who, a, o), group: 'carried' }))];
         lightPerson(p, lamps, { ...u.levels, carried: 1 }, u.plate.glow, u.plate.reach);
         if (a.zone === id && k > 0.3) p.selfShadow(renderer, lamps, { ...u.levels, carried: 1 }); else p.uniforms.shL.value = [-1, -1];
       } else {
         const z = a.pos[1], lamps = a.zone === 'street'
           ? [-19, -8.2, 6.8, 18.5].map((x) => ({ at: [x, -5.3, 3.9], watts: 620, color: [1, 0.55, 0.24], group: 'm' }))
           : [-3.3, 0, 3.3].map((d) => ({ at: [columnX('stairs'), 4.6, z + d + 2.0], watts: 46, color: [1, 0.68, 0.4], group: 'm' }));
-        if (a.light) lamps.push({ at: a.light.at, watts: 4 * Math.PI, color: a.light.color, group: 'c' });
+        for (const d of beams.slice(0, 3)) lamps.push({ at: d.at, watts: 4 * Math.PI, color: onto(d, a.who, a, o), group: 'c' });
         lightPerson(p, lamps, { m: power, c: 1, n: 1 }, { m: a.zone === 'street' ? STREET_GLOW : STAIR_GLOW, n: NIGHT_GLOW }, open); p.uniforms.shL.value = [-1, -1];
       }
     }
