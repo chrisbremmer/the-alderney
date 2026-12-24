@@ -1,0 +1,29 @@
+{
+  "models": {
+    "2k": [
+      "cardboard_box_01",
+      "painted_wooden_chair_01",
+      "wooden_ladder"
+    ],
+    "1k": [
+      "vintage_suitcase",
+      "wooden_table_02",
+      "trashbag",
+      "alarm_clock_01",
+      "cross_pein_hammer",
+      "vintage_electric_kettle",
+      "postcard_set_01"
+    ]
+  },
+  "textures": {
+    "2k": [
+      "beige_wall_001",
+      "plank_flooring_02",
+      "cotton_jersey",
+      "knitted_fleece",
+      "plywood",
+      "poly_wool_herringbone",
+      "caban"
+    ]
+  }
+}
