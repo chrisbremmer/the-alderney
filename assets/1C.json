@@ -1,0 +1,36 @@
+{
+  "models": {
+    "1k": [
+      "Television_01",
+      "brass_pot_02",
+      "pot_enamel_01",
+      "yellow_onion",
+      "lemon",
+      "wooden_ladder_02",
+      "rubber_boots",
+      "long_life_food",
+      "measuring_tape_01",
+      "food_pomegranate_01",
+      "vintage_suitcase",
+      "jug_01",
+      "wooden_cutting_board",
+      "wooden_bowl_01",
+      "tea_set_01",
+      "potted_plant_04"
+    ]
+  },
+  "textures": {
+    "2k": [
+      "beige_wall_001",
+      "cotton_jersey",
+      "caban",
+      "poly_wool_herringbone",
+      "curly_teddy_natural",
+      "herringbone_parquet"
+    ],
+    "1k": [
+      "fabric_pattern_07",
+      "kitchen_wood"
+    ]
+  }
+}

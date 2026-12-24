@@ -243,6 +243,55 @@ export const ROOMS = {
     }
     return yield* level(out, 0.05);
   } },
+  // Wound up by hand: a wooden case, a brass escapement, and one side of the swing a little heavier
+  metronome: { say: 0.34, tape: true, rate: 24000, *make(sr) {
+    const Q = 60 / 66, out = new Float32Array(Math.round(4 * Q * sr));
+    for (let i = 0; i < 4; i++) {
+      const k = i % 2 ? 0.93 : 1, a = i % 2 ? 0.82 : 1, at = i * Q + 0.01;
+      for (const [f, d, g] of [[310, 0.03, 0.4], [655, 0.022, 0.7], [1240, 0.013, 0.6], [2130, 0.007, 0.4], [3480, 0.004, 0.2]]) yield* ping(out, sr, at, f * k, d, g * a);
+      yield* tick(out, sr, at, 2700, 0.9, 0.0025, 0.7 * a, `m${i % 2}`);
+      // The pallet drops off the wheel and the spring takes it up
+      yield* ping(out, sr, at + 0.021, 2900 * k, 0.005, 0.14);
+      yield* tick(out, sr, at + 0.42 * Q, 4200, 2, 0.006, 0.04, `s${i}`);
+      yield;
+    }
+    return yield* level(out, 0.05);
+  } },
+  // A slow foxtrot, sixteen bars, on a record that has been left near a radiator
+  foxtrot: { say: 0.9, dies: true, tape: true, rate: 24000, *make(sr) {
+    const Q = 60 / 92, r = random('foxtrot'), out = new Float32Array(Math.round(64 * Q * sr)), warp = 0.0045;
+    const bars = [[41, 57, 60, 64], [50, 57, 60, 65], [43, 58, 62, 65], [48, 58, 64, 67], [41, 57, 60, 64], [44, 59, 62, 65], [43, 58, 62, 65], [48, 58, 62, 64], [46, 58, 62, 65], [46, 58, 61, 67], [45, 60, 64, 67], [50, 60, 66, 69], [43, 58, 62, 65], [48, 58, 64, 70], [41, 57, 60, 65], [48, 58, 62, 64]];
+    const top = [[72, 0.5, 0.5], [74, 1, 0.5], [77, 1.5, 2.3], [76, 4, 1], [74, 5, 1.5], [72, 6.5, 1.3], [70, 8.5, 0.5], [72, 9, 0.5], [74, 9.5, 2.2], [72, 12, 1], [70, 13, 1.5], [67, 14.5, 1.2], [69, 16.5, 0.5], [72, 17, 0.5], [76, 17.5, 2.2], [77, 20, 1], [74, 21, 1.5], [71, 22.5, 1.3], [70, 24, 3], [67, 27, 1], [72, 28, 3.2],
+      [74, 32.5, 0.5], [77, 33, 0.5], [82, 33.5, 2.2], [81, 36, 1], [79, 37, 1.5], [77, 38.5, 1.2], [76, 40, 1.5], [79, 41.5, 2], [78, 44, 1.5], [74, 45.5, 2], [77, 48, 1], [74, 49, 1.5], [70, 50.5, 1.2], [72, 52, 1], [76, 53, 1], [74, 54, 1.8], [69, 56, 1.5], [70, 57.5, 0.5], [77, 58, 3.6]];
+    const horn = [[1, 1], [2, 0.16], [3, 0.5], [4, 0.09], [5, 0.24], [7, 0.1]], bass = [[1, 1], [2, 0.6], [3, 0.3], [4, 0.12]], banjo = [[1, 1], [2, 0.7], [3, 0.45], [4, 0.25], [5, 0.14]];
+    for (const [i, [root, ...ch]] of bars.entries()) {
+      for (const [b, m] of [[0, root], [2, root - 5 < 36 ? root + 7 : root - 5]]) yield* voice(out, sr, (i * 4 + b) * Q + 0.012 * r(), 0.8 * Q, hz(m), 0.34, bass, { rise: 0.012, fall: 0.14, die: 2.2, wow: warp });
+      for (const b of [1, 3]) for (const [k, m] of ch.entries()) {
+        yield* voice(out, sr, (i * 4 + b) * Q + 0.009 * k + 0.012 * r(), 0.24 * Q, hz(m), 0.085 + 0.03 * r(), banjo, { rise: 0.004, fall: 0.1, die: 7, wow: warp });
+        yield;
+      }
+      yield* tick(out, sr, (i * 4 + 1) * Q, 3000, 0.6, 0.03, 0.05, `br${i}`);
+      yield* tick(out, sr, (i * 4 + 3) * Q, 3000, 0.6, 0.03, 0.06, `bs${i}`);
+    }
+    // A clarinet that is never quite on the beat
+    for (const [m, b, len] of top) {
+      yield* voice(out, sr, b * Q + 0.02 + 0.03 * r(), len * Q * 0.94, hz(m), 0.21 + 0.05 * r(), horn, { rise: 0.045, fall: 0.09, shake: 0.0035, wow: warp });
+      yield;
+    }
+    const hi = new Filter(sr, 3300, 0.7), lo = new Filter(sr, 130, 0.7), w = noise('worn'), g = new Filter(sr, 2600, 0.5), turnOf = (s) => (s * 33.3) / 60;
+    for (let i = 0; i < out.length; i++) {
+      const s = i / sr, u = turnOf(s) % 1;
+      // The surface comes round with the disc
+      out[i] = lo.high(hi.low(Math.tanh(out[i] * 0.9))) + 0.02 * g.band(w()) * (1 + 0.6 * Math.exp(-(((u - 0.3) / 0.1) ** 2)));
+      if ((i & 511) === 511) yield;
+    }
+    for (let i = 0; i < 150; i++) {
+      const again = i % 3 === 0 ? (Math.floor(r() * 23) * 60) / 33.3 + 0.21 : (out.length / sr) * r();
+      yield* tick(out, sr, again % (out.length / sr), 1600 + 2600 * r(), 1.5, 0.0009, 0.16 * r() ** 2 + 0.03, `fx${i}`);
+      if (i % 20 === 0) yield;
+    }
+    return yield* level(out, 0.1);
+  } },
   radiator: { say: 0.22, rate: 24000, *make(sr) {
     const a = new Filter(sr, 3300, 1.2), b = new Filter(sr, 200, 0.6), out = yield* level(yield* wash(19, sr, 'steam', (x, s) => a.band(x) * smooth(wander(s * 0.35, 8) * 1.6) + 0.5 * b.low(x)), 0.05), r = random('pipes');
     for (const at of [2.1, 2.62, 3.4, 9.7, 13.2, 13.5, 16.8]) {

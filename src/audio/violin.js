@@ -39,7 +39,7 @@ function phrasesOf(notes) {
 
 // Decides how the notes are played. Times are in seconds from the start.
 // hands: whose playing it is. Every name has its own habits, and the tune stays the tune.
-export function phrase(melody, hands = '') {
+export function phrase(melody, hands = '', rest = REST) {
   let beat = 0;
   const notes = melody.map(({ note, beats }) => {
     const n = { m: midi(note), beat, beats };
@@ -77,7 +77,7 @@ export function phrase(melody, hands = '') {
     });
     p.at(-1).end -= Math.min(0.12, p.at(-1).dur * 0.12);
   });
-  return { notes: all, seconds: (total + REST) * BEAT };
+  return { notes: all, seconds: (total + rest) * BEAT };
 }
 
 // Body: the air in the box, the main plate modes, then a thicket of small ones
@@ -163,8 +163,8 @@ function bowing(a, was, next, s) {
 }
 
 const STEP = 32;
-function* play(melody, sr, hands) {
-  const { notes, seconds } = phrase(melody, hands), n = Math.round(seconds * sr), out = new Float32Array(n);
+function* play(melody, sr, hands, rest) {
+  const { notes, seconds } = phrase(melody, hands, rest), n = Math.round(seconds * sr), out = new Float32Array(n);
   if (!notes.length) return out;
   // A player evens out the body's strong and weak notes, but never completely.
   const even = new Map();
@@ -226,10 +226,10 @@ function* play(melody, sr, hands) {
 
 // The tune as somebody plays it. A short one is played twice, never quite the same way,
 // so that hearing it come round again is hearing a person and not a loop.
-export function* perform(melody, sr, hands = '') {
-  const first = yield* play(melody, sr, `${hands} 1`);
-  if (first.length > 60 * sr) return first;
-  const second = yield* play(melody, sr, `${hands} 2`), out = new Float32Array(first.length + second.length);
+export function* perform(melody, sr, hands = '', { times = 2, rest = REST } = {}) {
+  const first = yield* play(melody, sr, `${hands} 1`, rest);
+  if (times < 2 || first.length > 60 * sr) return first;
+  const second = yield* play(melody, sr, `${hands} 2`, rest), out = new Float32Array(first.length + second.length);
   out.set(first);
   out.set(second, first.length);
   return out;

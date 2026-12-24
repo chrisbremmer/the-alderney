@@ -1,17 +1,23 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { listen, rms, small } from '../tools/listen.mjs';
 import { ROOMS, STREET, roomSound } from '../src/audio/beds.js';
 import { DOINGS, footfall, soleHeight } from '../src/audio/doings.js';
 import { finish } from '../src/audio/dsp.js';
-import { EVENTS, eventSound, timetable } from '../src/audio/events.js';
+import { EVENTS, eventSound, making, partsOf, timetable } from '../src/audio/events.js';
 import * as F from '../src/audio/foley.js';
 import { murmur, pitchOf, syllables } from '../src/audio/murmur.js';
+import { createSound } from '../src/audio/index.js';
+import { Library } from '../src/audio/library.js';
 import { gust, hear, listener, settle, thin } from '../src/audio/place.js';
+import { PLAYERS, SILENT, lengthOf, notesOf, playScore, readSound } from '../src/audio/score.js';
 import { hearing } from '../src/audio/story.js';
 import { Tape } from '../src/audio/tape.js';
 import { hz, midi, perform, phrase } from '../src/audio/violin.js';
+import { stepsAt } from '../src/engine/actor.js';
 import { BLACKOUT } from '../src/engine/clock.js';
+import { createSim } from '../src/engine/sim.js';
 import { rateAt } from '../src/game/pace.js';
 
 const SR = 48000, first = (x) => (Array.isArray(x) ? x[0] : x), peak = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
@@ -84,7 +90,7 @@ test('every room and street loop joins up with itself, and together they are not
 
 test('single sounds begin and end at nothing', () => {
   const steps = ['wood', 'stair', 'tile', 'carpet', 'snow'].map((f) => [f, F.step(f, 1, SR)]), cues = Object.entries(F.CUES).map(([n, f]) => [n, f(SR)]);
-  const events = Object.entries(EVENTS).map(([n, e]) => [n, e.make(SR)]);
+  const events = Object.entries(EVENTS).map(([n, e]) => [n, e.make(e.rate ?? SR)]);
   for (const [name, x] of [...steps, ...cues, ...events, ...['death', 'birth', 'drop', 'lift', 'page'].map((n) => [n, F[n](SR)])]) {
     const y = first(finish(x));
     assert.ok(y.every(Number.isFinite) && peak(y) < 0.56 && peak(y) > 0.1 && Math.abs(y[0]) < 1e-3 && Math.abs(y.at(-1)) < 1e-3, name);
@@ -106,6 +112,92 @@ test('stories may name their sounds loosely', () => {
   assert.deepEqual(heard, ['door', 'knock', 'smash', 'steps', 'phone', 'thud', null]);
   const list = [{ t: '6:01', where: '3B', what: 'knock' }, { t: 90, where: '3B', caption: '???' }];
   assert.deepEqual(timetable(list), [{ key: 'event 0', when: 60, where: '3B', name: 'knock' }]);
+});
+
+test('a sound named outright is the one that is made', () => {
+  assert.equal(eventSound({ sound: 'plate', what: 'knock', caption: 'A door.' }), 'plate');
+  for (const sound of SILENT) assert.equal(eventSound({ sound, what: 'knock' }), null);
+  const [a, b] = readSound('door + after 2.5 violin 1-2, -*2, E5*1.5 at 60 soft in 3A');
+  assert.deepEqual([a.name, a.after, b.after, b.zone, b.score], ['door', 0, 2.5, '3A', { name: 'violin', notes: '1-2, -*2, E5*1.5', bpm: 60, touch: 'soft' }]);
+  assert.deepEqual(['door in 3A', 'from 3A', 'nonsense', 'violin', 'door 1-2', ''].map((s) => partsOf(s)?.length ?? null), [1, 1, null, null, null, null]);
+  const list = timetable([{ t: 10, where: '3B', sound: 'door in 3A', level: 0.5 }, { t: 20, where: '3B', sound: 'knock + after 3 knock', seconds: 9 }, { t: 30, where: '3B', sound: 'none' }]);
+  assert.deepEqual(list, [{ key: 'event 0', when: 10, where: '3A', name: 'door', level: 0.5 }, { key: 'event 1', when: 20, where: '3B', name: 'knock', seconds: 9 }, { key: 'event 1.1', when: 23, where: '3B', name: 'knock', seconds: 6, nth: 1 }]);
+});
+
+test('two playings of one sound are alike but never the same', () => {
+  for (const name of ['pencil', 'door', 'drawers', 'plug', 'knock']) {
+    const [a, b] = [0, 1].map((nth) => finish(making({ name, nth })(SR))), [p, q] = [a, b].map((x) => dB(rms(small(x, SR))));
+    assert.notDeepEqual(a.slice(2000, 2400), b.slice(2000, 2400), name);
+    assert.ok(Math.abs(a.length - b.length) < SR * 0.3 && Math.abs(p - q) < 6, `${name}: ${p.toFixed(1)} and ${q.toFixed(1)} dB`);
+  }
+});
+
+test('knocks and bumps can be heard on a small speaker too', () => {
+  for (const name of ['broom', 'stamp', 'carton', 'door', 'breaker', 'drawers', 'opens', 'nudge', 'dial']) {
+    const y = finish(EVENTS[name].make(SR));
+    assert.ok(peak(small(y, SR)) > peak(y) * 0.4, `${name} is all below 200 Hz`);
+  }
+});
+
+test('whoever plays it, the tune is in tune and in time', () => {
+  const score = (name) => ({ name, notes: '1-2, -*1, D5*3', bpm: 60 }), notes = notesOf(score('piano'), TUNE);
+  assert.deepEqual(notes.map((n) => n.note), ['G3', 'D4', 'Bb4', 'A4', 'F#5', null, 'D5']);
+  for (const [name, octave] of [['piano', 0], ['ukulele', 0], ['violin', 0], ['hum', -12]]) {
+    const sr = PLAYERS[name].rate, x = finish(playScore(score(name), TUNE, 1, false)(sr));
+    assert.ok(peak(x) < 0.56 && peak(x) > 0.25 && Math.abs(x.length / sr - lengthOf(score(name), TUNE)) < 0.01, name);
+    let at = 0;
+    for (const [i, { note, beats }] of notes.entries()) {
+      const long = beats / 1.12, from = at;
+      at += long;
+      if (note === null || long < 0.8) continue;
+      // The violin leans on the beat a little, so only the first and last notes are where the clock says
+      if (name === 'violin' && i && i < notes.length - 1) continue;
+      const off = pitches(x, (from + long * 0.35) * sr, (from + long * 0.75) * sr, hz(midi(note) + octave), sr, 0.04);
+      assert.ok(Math.abs(mean(off)) < 15, `${name}: ${note} is ${mean(off).toFixed(1)} cents out`);
+    }
+  }
+  const round = finish(playScore(score('ukulele'), TUNE, 1, true)(32000));
+  assert.ok(Math.abs(round.length / 32000 - notes.reduce((s, n) => s + n.beats / 1.12, 0)) < 0.001, 'goes round without a gap');
+});
+
+const story = new URL('../private/play.json', import.meta.url);
+test('everything the story captions is heard, or is silent on purpose', { skip: !fs.existsSync(story) && 'no story here' }, () => {
+  const { sounds } = JSON.parse(fs.readFileSync(story, 'utf8'));
+  for (const [i, e] of sounds.entries()) assert.ok(SILENT.includes(e.sound) || partsOf(eventSound(e)), `entry ${i} makes no sound and does not say why`);
+});
+
+// An audio context with nothing behind it, as strict about its numbers as a real one. played: every buffer started, by name.
+function desk(played) {
+  const sane = (...v) => { for (const x of v) assert.ok(Number.isFinite(x), `a dial was set to ${x}`); };
+  const param = (v = 0) => ({ get value() { return v; }, set value(x) { sane(x); v = x; }, setTargetAtTime(x, at, tau) { sane(x, at, tau); v = x; }, setValueCurveAtTime(c, at, long) { sane(at, long); }, cancelScheduledValues: sane });
+  const node = (more) => ({ connect() {}, disconnect() {}, gain: param(1), frequency: param(), Q: param(), pan: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), ...more });
+  const ctx = { currentTime: 0, state: 'running', destination: {} };
+  for (const n of ['Gain', 'Convolver', 'BiquadFilter', 'StereoPanner', 'DynamicsCompressor', 'WaveShaper']) ctx[`create${n}`] = () => node();
+  ctx.createBufferSource = () => node({ playbackRate: param(1), start(at = 0, from = 0) { sane(at, from); played.add(this.buffer.name); }, stop(at = 0) { sane(at); } });
+  return ctx;
+}
+
+test('the whole list plays through the real desk, forwards, backwards and in a hurry', { skip: !fs.existsSync(story) && 'no story here' }, (t) => {
+  // Every sound is there the moment it is asked for, so nothing can hide by not being ready yet
+  t.mock.method(Library.prototype, 'get', function (name) {
+    if (!this.ready.has(name)) { const buffer = { name, duration: 40, length: 40 * SR }; this.ready.set(name, { buffer, back: buffer }); }
+    return this.ready.get(name);
+  });
+  const play = JSON.parse(fs.readFileSync(story, 'utf8')), sim = createSim(play), rooms = hearing(play, sim, () => 1), listed = timetable(play.sounds);
+  assert.ok(listed.some((e) => e.seconds && !e.score && !e.from), 'some of them go on for a while');
+  for (const rate of [1, -1, 24, -24, 400, -400]) for (const e of listed) {
+    const played = new Set(), ctx = desk(played), sound = createSound({ context: ctx }), near = rooms(e.when).rooms.some((r) => r.id === e.where);
+    sound.start();
+    for (let u = -0.6; u < 0.6; u += 1 / 30) {
+      ctx.currentTime += 1 / 30;
+      const now = Math.max(0, e.when + 0.3 + u * rate);
+      const people = sim.everyone(now).map((p) => (p.moving ? { ...p, steps: (dt) => stepsAt(sim, p.who, now + dt) } : p));
+      sound.update({ t: now, rate, focus: near ? e.where : null, k: near ? 1 : 0, people, lines: sim.speaking(now), ...rooms(now) });
+    }
+    if (Math.abs(rate) > 1 || e.from) continue;
+    const name = e.score ? `music ${JSON.stringify(e.score)}` : `event ${e.name} `;
+    assert.ok([...played].some((n) => n.startsWith(name)), `${e.key} is not heard at ${rate}`);
+  }
 });
 
 test('a story says enough on its own for its rooms to be heard', () => {

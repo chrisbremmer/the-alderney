@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { BufferAttribute, BufferGeometry, Euler, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Object3D, Quaternion, Vector3 } from 'three';
-import { EASE, GAITS, HAND, POSES, SURFACES, blend, gaitOf, journey, skeleton, wrapping } from '../src/engine/poses.js';
+import { BufferAttribute, BufferGeometry, Euler, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Object3D, Quaternion, Triangle, Vector3 } from 'three';
+import { BEDSIDE, EASE, GAITS, HAND, POSES, SURFACES, blend, gaitOf, journey, skeleton, wrapping } from '../src/engine/poses.js';
 import { PROPS, PROPS_FOR, giveJoints, holdProp, makeProp } from '../src/engine/props.js';
 import { createSim } from '../src/engine/sim.js';
 
@@ -10,8 +10,16 @@ const { bones } = JSON.parse(fs.readFileSync(new URL('../people/wren.json', impo
 const head = Object.fromEntries(bones.map((b) => [b.name, new Vector3(...b.head)]));
 const ARMS = ['pelvis', 'spine', 'chest', 'neck', 'head', ...['L', 'R'].flatMap((n) => [`clav.${n}`, `arm.${n}`, `fore.${n}`, `hand.${n}`])];
 const quat = (a) => new Quaternion().setFromEuler(new Euler(a[0] * RAD, a[1] * RAD, a[2] * RAD, 'ZYX'));
-const FLAT = [{}, { age: 'old' }, { mood: 'hurried' }, { mood: 'sneaking' }, { mood: 'low' }], STAIRS = [{ rise: 0.46, speed: 0.62 }, { rise: -0.46, speed: 0.62 }], LOADS = ['torch', 'candle', 'mug', 'parcel', 'suitcase', 'can', 'case', 'glass', 'keys', 'letter'];
-const every = [...Object.keys(POSES).map((n) => [n, {}]), ...[...FLAT.slice(1), ...STAIRS].map((o) => ['walk', o]), ...LOADS.flatMap((carry) => [['walk', { carry }], ['stand', { carry }]]), ['stand', { age: 'old', seed: 4 }], ['cook', { age: 'old', seed: 9 }]];
+const NEW = ['fishpan', 'fishpan-open', 'pot', 'pan', 'broom', 'tray', 'oventray', 'foil', 'bowl', 'board', 'knife', 'shears', 'cloth', 'laptop', 'metronome', 'box', 'bag', 'sheets', 'card', 'tangerine', 'cable', 'boat', 'key', 'case-open', 'bike', 'wheelchair'];
+const FLAT = [{}, { age: 'old' }, { mood: 'hurried' }, { mood: 'sneaking' }, { mood: 'low' }], STAIRS = [{ rise: 0.46, speed: 0.62 }, { rise: -0.46, speed: 0.62 }], LOADS = ['torch', 'candle', 'mug', 'parcel', 'suitcase', 'can', 'case', 'glass', 'keys', 'letter', ...NEW];
+// The small acts, at the heights and with the things that change what the body does
+const SMALL = [
+  ['busy', { top: 0.66 }], ['busy', { top: 1 }], ['busy', { top: 0.6, seat: 0.43 }], ['tinker', { seat: 0.42, top: 0.66 }], ['give', { carry: 'fishpan' }], ['give', { carry: 'book' }], ['give', { carry: 'plate' }], ['give', { carry: 'foil', seat: 0.42, top: 0.74 }],
+  ['take', { carry: 'key' }], ['peruse', { carry: 'card' }], ['peruse', { carry: 'plate', seat: 0.45 }], ['graze', { carry: 'bowl' }], ['across', { carry: 'candle' }], ['across', { carry: 'torch', seat: 0.4, top: 0.42 }], ['tick', { carry: 'pen' }], ['curtains', { carry: 'violin' }], ['haul', { seat: 0.45 }],
+  ['rummage', { top: 0.58 }], ['rummage', { top: 1.05 }], ['latch', { carry: 'key' }], ['rest', { carry: 'violin', top: 0.63 }], ['sleep', { seat: 0.445 }], ['curl', { seat: 0.445 }], ['listen', { seat: 0.02 }], ['give', { carry: 'case-open' }], ['propped', { carry: 'book' }], ['embrace', { pair: 1, partner: 1 }], ['kneel', { top: 0.03 }], ['kneel', { top: 0.5, seat: 0.43 }], ['kneel', { top: 0.42, carry: 'oventray' }], ['weep', { seat: 0.02 }],
+  ...['busy', 'take', 'latch', 'curtains', 'poise', 'rest', 'lap', 'embrace', 'propped', 'supper', 'thump', 'tick'].map((n) => [n, { age: 'old', seed: 4 }]),
+];
+const every = [...SMALL, ...Object.keys(POSES).map((n) => [n, {}]), ...[...FLAT.slice(1), ...STAIRS].map((o) => ['walk', o]), ...LOADS.flatMap((carry) => [['walk', { carry }], ['stand', { carry }], ['sit', { carry }]]), ['stand', { age: 'old', seed: 4 }], ['cook', { age: 'old', seed: 9 }]];
 const label = (n, o) => `${n} ${JSON.stringify(o)}`;
 
 // [furthest a bone may swing from rest, furthest it may twist about itself], in degrees
@@ -84,7 +92,7 @@ test('walking feet are planted: whatever is on the ground stays put on the groun
 });
 
 test('standing feet do not move', () => {
-  for (const n of ['stand', 'cook', 'wash', 'water', 'phone', 'call', 'torch', 'search', 'toast', 'wave', 'window', 'knock', 'carry', 'wrap', 'violin', 'listen']) {
+  for (const n of ['stand', 'cook', 'wash', 'water', 'phone', 'call', 'torch', 'search', 'toast', 'wave', 'window', 'knock', 'carry', 'wrap', 'violin', 'listen', 'busy', 'knead', 'give', 'take', 'peruse', 'graze', 'tick', 'thump', 'curtains', 'haul', 'string', 'rummage', 'latch', 'poise', 'rest', 'finger', 'shown', 'ahead']) {
     const first = soles(POSES[n](0)).flat();
     for (let t = 0; t < 60; t += 0.3) soles(POSES[n](t)).flat().forEach((p, i) => assert.ok(p.distanceTo(first[i]) < 0.006, `${n}: foot moved ${(p.distanceTo(first[i]) * 1000).toFixed(1)} mm at ${t.toFixed(1)}`));
   }
@@ -92,17 +100,17 @@ test('standing feet do not move', () => {
 
 const PALM = { L: [0.348, -0.058, 0.79], R: [-0.348, -0.058, 0.79] }, palms = (a) => { const s = skeleton(a); return ['L', 'R'].map((n) => s.point(`hand.${n}`, PALM[n])); };
 test('hands land where the work is, and never go through it', () => {
-  for (const n of ['eat', 'write', 'play', 'cook', 'wash', 'wrap']) {
+  for (const n of ['eat', 'write', 'play', 'cook', 'wash', 'wrap', 'busy', 'tinker', 'knead', 'across']) {
     const { top, near } = SURFACES[n]; let low = 9;
     for (let t = 0; t < 60; t += 0.1) for (const p of palms(POSES[n](t))) if (p.y < near) { low = Math.min(low, p.z - top); assert.ok(p.z > top + 0.01, `${n}: hand ${((top - p.z) * 100).toFixed(1)} cm under the top at ${t.toFixed(1)}`); }
     assert.ok(low < 0.12, `${n}: hands never come nearer than ${low.toFixed(2)} m`);
   }
-  for (const n of ['knock', 'listen', 'reach']) for (let t = 0; t < 60; t += 0.05) for (const p of palms(POSES[n](t))) assert.ok(p.y > SURFACES[n].wall, `${n}: hand through the wall at ${t.toFixed(2)}`);
+  for (const n of ['knock', 'listen', 'reach', 'tick', 'take', 'string', 'latch']) for (let t = 0; t < 60; t += 0.05) for (const p of palms(POSES[n](t))) assert.ok(p.y > SURFACES[n].wall, `${n}: hand through the wall at ${t.toFixed(2)}`);
 });
 
 test('nothing loops: the hands never take the same path again within a minute', () => {
   for (const n of Object.keys(POSES)) {
-    if (n === 'walk') continue;
+    if (n === 'walk' || n === 'embrace') continue; // the embrace is over in ten seconds and doesn't come again
     // How alike the path of both hands is to itself so many seconds later, 1 being the same.
     const at = Array.from({ length: 1200 }, (_, i) => { const s = skeleton(POSES[n](i * 0.1), ARMS).at; return [...s['hand.L'].toArray(), ...s['hand.R'].toArray()]; });
     for (let lag = 50; lag <= 600; lag++) {
@@ -115,7 +123,7 @@ test('nothing loops: the hands never take the same path again within a minute', 
 });
 
 test('people are alive at window distance: breath lifts the shoulders, and quiet poses do something', () => {
-  for (const n of ['stand', 'sit', 'listen', 'window', 'read', 'cry', 'carry', 'phone', 'sleep']) {
+  for (const n of ['stand', 'sit', 'listen', 'window', 'read', 'cry', 'carry', 'phone', 'sleep', 'slump', 'weep', 'propped', 'lap', 'poise', 'rest']) {
     let most = 0; for (let from = 0; from < 48; from += 12) { const z = Array.from({ length: 80 }, (_, i) => skeleton(POSES[n](from + i * 0.1), ARMS).at['arm.L'].z); most = Math.max(most, Math.max(...z) - Math.min(...z)); }
     assert.ok(most > 0.008, `${n}: shoulders move ${(most * 1000).toFixed(1)} mm`);
     if (n === 'sleep') continue;
@@ -243,6 +251,17 @@ test('two people hugging hold each other, and their heads stay apart', () => {
   }
 });
 
+test('the one on their feet and the one in the bed have hold of each other, and their heads stay apart', () => {
+  // The bed as it lies from the chair beside it
+  const { at: [x, y], turn } = BEDSIDE, there = (v) => new Vector3(x + v.x * Math.cos(turn) - v.y * Math.sin(turn), y + v.x * Math.sin(turn) + v.y * Math.cos(turn), v.z), skull = (s) => s.point('head', [0, -0.02, 1.54]);
+  const near = (p, a, b) => { const d = b.clone().sub(a), k = Math.min(1, Math.max(0, p.clone().sub(a).dot(d) / d.lengthSq())); return p.distanceTo(a.clone().addScaledVector(d, k)); };
+  for (const pair of [1, 2]) for (let t = 0; t < 60; t += 0.2) {
+    const a = skeleton(POSES.embrace(t, { pair, seed: 4 })), b = skeleton(POSES.embrace(t, { pair, partner: 1, seed: 9 })), heads = skull(a).distanceTo(there(skull(b)));
+    assert.ok(heads > 0.18, `heads ${(heads * 100).toFixed(0)} cm apart at ${t.toFixed(1)}`);
+    if (t < 9) for (const n of ['L', 'R']) { const d = near(a.point(`hand.${n}`, HAND[n].grip), there(b.at.pelvis), there(b.at.neck)); assert.ok(d < 0.24, `hand ${n} is ${(d * 100).toFixed(0)} cm from the other's back at ${t.toFixed(1)}`); }
+  }
+});
+
 test('hands stay outside the body', () => {
   const near = (p, a, b) => { const d = b.clone().sub(a), k = Math.min(1, Math.max(0, p.clone().sub(a).dot(d) / d.lengthSq())); return p.distanceTo(a.clone().addScaledVector(d, k)); };
   for (const [n, o] of every) for (let t = 0; t < 60; t += 0.2) {
@@ -270,7 +289,7 @@ test('fingers are found on both people, and every joint has a bone', () => {
   for (const file of ['wren', 'wren-far']) {
     const info = JSON.parse(fs.readFileSync(new URL(`../people/${file}.json`, import.meta.url))), raw = fs.readFileSync(new URL(`../people/${file}.bin`, import.meta.url)), bin = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length), n = info.vertices;
     const i16 = new Int16Array(bin, 0, n * 12), g = new BufferGeometry(), skin = new InterleavedBuffer(new Uint8Array(bin, 0, n * 24), 24), p = new Float32Array(n * 3).map((_, i) => (i16[Math.floor(i / 3) * 12 + (i % 3)] / 32767) * 2);
-    g.setAttribute('position', new BufferAttribute(p, 3)); g.setAttribute('bi', new InterleavedBufferAttribute(skin, 4, 16)); g.setAttribute('bw', new InterleavedBufferAttribute(skin, 4, 20, true));
+    g.setAttribute('position', new BufferAttribute(p, 3)); g.setAttribute('bi', new InterleavedBufferAttribute(skin, 4, 16)); g.setAttribute('bw', new InterleavedBufferAttribute(skin, 4, 20, true)); g.setIndex(new BufferAttribute(new Uint32Array(bin, n * 24, info.indices), 1));
     const material = () => ({ vertexShader: 'uniform mat4 bones[22];' }), person = giveJoints({ info, uniforms: { bones: { value: Array.from({ length: 22 }, () => new Matrix4()) } }, mesh: { geometry: g, material: material() }, shadow: material() });
     const { at } = skeleton({}); for (const b of person.info.bones) assert.ok(at[b.name].distanceTo(new Vector3(...b.head)) < 0.006, `${file}: ${b.name} is not where poses.js thinks`);
     for (const b in POSES.stand(1)) if (b !== 'root') assert.ok(person.info.bones.some((x) => x.name === b), `${file} has no ${b}`);
@@ -282,7 +301,8 @@ test('every prop builds, and stays in the hand it was given to', () => {
   for (const n of PROPS) {
     const { geometry: g } = makeProp(n); g.computeBoundingBox();
     const size = g.boundingBox.getSize(new Vector3()), most = Math.max(...size);
-    assert.ok(most > 0.03 && most < 0.8 && g.attributes.position.array.every(Number.isFinite), `${n} is ${most} m`);
+    assert.ok(most > 0.03 && most < ({ broom: 1.5, bike: 2.2, wheelchair: 1.3 }[n] ?? 0.8) && g.attributes.position.array.every(Number.isFinite), `${n} is ${most} m`);
+    assert.ok(g.attributes.position.count / 3 < 6000, `${n} has ${g.attributes.position.count / 3} triangles`);
   }
   for (const [pose, props] of Object.entries(PROPS_FOR)) for (const name of props) for (let t = 0; t < 40; t += 1.7) {
     // What holdProp needs of a person: bones as they stand, and somewhere to hang the prop.
@@ -291,5 +311,53 @@ test('every prop builds, and stays in the hand it was given to', () => {
     g.computeBoundingBox(); const near = Math.min(...palms(POSES[pose](t)).map((v) => g.boundingBox.distanceToPoint(v.applyMatrix4(back))));
     assert.ok(near < (pose === 'wrap' ? 0.25 : 0.06), // the parcel stays on the table while hands roll out paper and fetch tape
       `${pose}: ${name} is ${near.toFixed(2)} m from the nearest hand at ${t.toFixed(1)}`);
+  }
+});
+
+// How far each palm is from the nearest triangle of what is held, in metres
+const personAt = (info, s) => ({ info, mesh: new Object3D(), uniforms: { bones: { value: info.bones.map((b) => new Matrix4().compose(s.at[b.name], s.q[b.name], new Vector3(1, 1, 1)).multiply(new Matrix4().makeTranslation(...b.head.map((v) => -v)))) }, place: { value: new Matrix4() } } });
+function reachOf(mesh, person, angles) {
+  const { position: p, part } = mesh.geometry.attributes, { hold, parts } = mesh.material.uniforms, world = parts.value.map((m) => hold.value.clone().multiply(m)), face = new Triangle(), near = new Vector3(), found = palms(angles).map(() => Infinity), all = palms(angles);
+  for (let i = 0; i < p.count; i += 3) {
+    ['a', 'b', 'c'].forEach((k, j) => face[k].fromBufferAttribute(p, i + j).applyMatrix4(world[Math.round(part.getX(i))]));
+    all.forEach((v, j) => { found[j] = Math.min(found[j], face.closestPointToPoint(v, near).distanceTo(v)); });
+  }
+  return found;
+}
+// The cloth lies over the back of the hand; the rest are against the palm.
+const ONE_HAND = { mug: 'R', bowl: 'L', pan: 'R', knife: 'R', shears: 'R', cloth: 'R', card: 'R', tangerine: 'R', cable: 'R', boat: 'R', key: 'R' };
+test('hands are on what they hold, standing and walking, and both of them where it takes two', () => {
+  const info = JSON.parse(fs.readFileSync(new URL('../people/wren.json', import.meta.url)));
+  for (const carry of NEW) { const mesh = makeProp(carry); for (const pose of ['stand', 'walk']) for (let t = 0.4; t < 30; t += 4.7) {
+    const angles = POSES[pose](t, { carry }), person = personAt(info, skeleton(angles)); mesh.userData = {}; holdProp(mesh, person, pose, t, 0, { carry });
+    reachOf(mesh, person, angles).forEach((d, i) => { if (!ONE_HAND[carry] || ONE_HAND[carry] === 'LR'[i]) assert.ok(d < (carry === 'cloth' ? 0.07 : 0.035), `${pose}: ${'LR'[i]} hand is ${(d * 100).toFixed(1)} cm from the ${carry} at ${t.toFixed(1)}`); });
+  } }
+});
+test('hands are on what they hold sitting down too, on any seat, and come to it without a jump', () => {
+  const info = JSON.parse(fs.readFileSync(new URL('../people/wren.json', import.meta.url)));
+  for (const carry of ['mug', 'letter', 'bowl', 'laptop', 'box', 'tray']) { const mesh = makeProp(carry); for (const seat of [0.4, 0.48]) for (let t = 0.4; t < 60; t += 3.7) {
+    const o = { carry, seat }, angles = POSES.sit(t, o), s = skeleton(angles), person = personAt(info, s); mesh.userData = {}; holdProp(mesh, person, 'sit', t, 0, o);
+    reachOf(mesh, person, angles).forEach((d, i) => { if (!ONE_HAND[carry] || ONE_HAND[carry] === 'LR'[i]) assert.ok(d < 0.035, `${'LR'[i]} hand is ${(d * 100).toFixed(1)} cm from the ${carry} at ${t.toFixed(1)}`); });
+    // All of it is above the lap, and in front of the body.
+    const lap = seat + 0.1; for (const [i, p] of palms(angles).entries()) if (!ONE_HAND[carry] || ONE_HAND[carry] === 'LR'[i]) assert.ok(p.z > lap && p.z < seat + 0.55 && p.y < -0.18, `${carry}: ${'LR'[i]} hand at ${p.toArray().map((v) => v.toFixed(2))}`);
+  }
+  let was = null; for (let k = 0; k <= 1.0001; k += 0.02) { const now = palms(blend(POSES.stand(5, { carry }), POSES.sit(5, { carry }), k)); if (was) now.forEach((p, i) => assert.ok(p.distanceTo(was[i]) < 0.045, `${carry}: hand jumps ${p.distanceTo(was[i]).toFixed(3)} m`)); was = now; } }
+});
+test('people of every size have both hands on what takes two, and what stands on the floor stands on it', () => {
+  const files = fs.readdirSync(new URL('../people', import.meta.url)).filter((f) => f.endsWith('.json') && !f.includes('-far')), X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
+  for (const file of files) {
+    const info = JSON.parse(fs.readFileSync(new URL(`../people/${file}`, import.meta.url)));
+    for (const carry of ['fishpan', 'pot', 'tray', 'box', 'laptop', 'case-open', 'sheets', 'broom', 'bike', 'wheelchair']) for (const pose of ['stand', 'walk']) for (const t of [1.1, 13.9]) {
+      const angles = POSES[pose](t, { carry }), world = []; // as person.pose() does it
+      info.bones.forEach((b, i) => {
+        const a = angles[b.name] ?? [0, 0, 0], h = new Vector3(...b.head), T = new Matrix4().makeTranslation(...h.clone().add(new Vector3(...(i ? [0, 0, 0] : angles.root))));
+        [Z, Y, X].forEach((v, j) => T.multiply(new Matrix4().makeRotationAxis(v, a[2 - j] * RAD))); T.multiply(new Matrix4().makeTranslation(-h.x, -h.y, -h.z)); world[i] = b.parent < 0 ? T : world[b.parent].clone().multiply(T);
+      });
+      const person = { info, mesh: new Object3D(), uniforms: { bones: { value: world }, place: { value: new Matrix4() } } }, mesh = holdProp(makeProp(carry), person, pose, t, 0, { carry }), { position: p, part } = mesh.geometry.attributes, { hold, parts } = mesh.material.uniforms;
+      const grips = ['L', 'R'].map((n) => { const i = info.bones.findIndex((b) => b.name === `hand.${n}`); return HAND[n].grip.clone().sub(HAND[n].wrist).add(new Vector3(...info.bones[i].head)).applyMatrix4(world[i]); }), face = new Triangle(), near = new Vector3(), best = [9, 9]; let low = 9;
+      for (let i = 0; i < p.count; i += 3) { const m = hold.value.clone().multiply(parts.value[Math.round(part.getX(i))]); ['a', 'b', 'c'].forEach((k, j) => { face[k].fromBufferAttribute(p, i + j).applyMatrix4(m); low = Math.min(low, face[k].z); }); grips.forEach((v, j) => { best[j] = Math.min(best[j], face.closestPointToPoint(v, near).distanceTo(v)); }); }
+      best.forEach((d, i) => assert.ok(d < 0.04, `${file} ${pose}: ${'LR'[i]} hand is ${(d * 100).toFixed(1)} cm from the ${carry}`));
+      if (['broom', 'bike', 'wheelchair'].includes(carry)) assert.ok(low > -0.03 && low < 0.02, `${file}: the ${carry} is ${(low * 100).toFixed(1)} cm off the floor`);
+    }
   }
 });

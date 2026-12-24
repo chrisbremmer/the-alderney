@@ -25,8 +25,9 @@ const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), plain('#5a4a40', 1))
 const set = new THREE.Group(); scene.add(set);
 const slab = (w, d, h, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), plain('#6b5a4d')); m.position.set(x, y, z - h / 2); set.add(m); };
 // A wall that would hide everything is only a skirting board seen from behind.
-function furnish(name, from) {
-  set.clear(); const s = SURFACES?.[name]; if (!s) return;
+function furnish(name, from, o = {}) {
+  set.clear(); let s = SURFACES?.[name]; if (!s) return;
+  s = { ...s, ...(s.seat && o.seat ? { seat: o.seat } : {}), ...(s.top && o.top ? { top: o.top } : {}) };
   if (s.seat) slab(0.55, 0.5, 0.06, 0, 0.1, s.seat);
   if (s.top) slab(1.1, 0.55, 0.03, 0, s.near - 0.275, s.top);
   if (s.wall) slab(0.9, 0.02, from < s.wall ? 0.08 : 2.1, 0, s.wall - 0.01, from < s.wall ? 0.08 : 2.1);
@@ -48,7 +49,7 @@ window.draw = (cells, { cols = 6, w = 240, h = 360, test = 0 } = {}) => {
     const look = V(...(c.look ?? [0, 0, 0.86])), dir = V(...(VIEWS[c.view] ?? c.view ?? VIEWS.front), c.above ?? 0.12).normalize(), span = c.span ?? 1.95, fov = 24;
     const cam = new THREE.PerspectiveCamera(fov, w / h, 0.05, 40); cam.up.set(0, 0, 1);
     cam.position.copy(look).addScaledVector(dir, span / 2 / Math.tan((fov * Math.PI) / 360)); cam.lookAt(look);
-    furnish(c.bare ? null : c.pose, cam.position.y);
+    furnish(c.bare ? null : c.pose, cam.position.y, c.options);
     [c, c.other].forEach((one, j) => {
       const who = cast[j]; who.mesh.visible = !!one; if (!one) return;
       const t = one.t ?? c.t ?? 0, a = POSES[one.pose](t, one.options), angles = one.to ? blend(a, POSES[one.to](t, one.options), one.k) : a;

@@ -6,7 +6,7 @@ import { gaitOf } from './poses.js';
 
 export const RISE = 1.3;
 // Things done on the floor or lying down, which take as long to get up from as a chair
-const LOW = new Set(['kneel', 'sleep']);
+const LOW = new Set(['kneel', 'sleep', 'slump', 'weep']);
 const seconds = (t) => (typeof t === 'number' ? t : at(t));
 
 const held = (x) => (x == null ? [] : [].concat(x));
@@ -96,7 +96,7 @@ export function createSim(story) {
       if (seated) {
         const k = dt < 0 ? -dt / e.rise : (dt - e.route.duration) / e.settle, p = seated.place, f = nav.front(p), s = k * k * (3 - 2 * k);
         return { who, pos: f.map((v, j) => v + (p.pos[j] - v) * s), zone: p.zone, moving: false, stair: false, pose: seated.do ?? 'sit', seated: k,
-          ...hands(seated.hold), ...e.habits, facing: seated.face ?? p.facing, phase: dt < 0 ? t - seated.arrive : 0, since: e.t, spot: seated.at };
+          ...hands(seated.hold), ...seated.habits, facing: seated.face ?? p.facing, phase: dt < 0 ? t - seated.arrive : 0, since: e.t, spot: seated.at };
       }
       const leg = e.route.legs.find((l) => dt < l.t1) ?? e.route.legs.at(-1);
       const k = Math.min(1, (dt - leg.t0) / (leg.t1 - leg.t0));

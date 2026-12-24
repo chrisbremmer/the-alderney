@@ -9,8 +9,8 @@
 // options, all optional:
 //   seed           give each person their own, or two people doing one thing do it in step
 //   age: 'old', mood: 'hurried' | 'sneaking' | 'low'
-//   carry          a name from LOADS, for standing and walking
-//   seat, top      heights of the furniture, where it differs from SURFACES
+//   carry          a name from LOADS, for standing, walking and sitting
+//   seat, top      heights of the furniture, where it differs from SURFACES (listen with a seat: the spot is for sitting against that wall, so stand back from it)
 //   pair, partner, taller   for a hug, see hug()
 //   speed, rise, gone, left, ease, where, from, to   for a walk, see walk() and journey()
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
@@ -29,6 +29,8 @@ export const SURFACES = {
   eat: { seat: 0.45, top: 0.74, near: -0.2 }, write: { seat: 0.45, top: 0.74, near: -0.2 },
   play: { seat: 0.48, top: 0.72, near: -0.28 },
   cook: { top: 0.9, near: -0.2 }, wash: { top: 0.9, near: -0.2 }, wrap: { top: 0.84, near: -0.2 },
+  busy: { top: 0.9, near: -0.2 }, tinker: { seat: 0.45, top: 0.74, near: -0.2 }, knead: { top: 0.9, near: -0.2 }, across: { seat: 0.45, top: 0.74, near: -0.2 }, rummage: { top: 0.8, near: -0.2 },
+  curl: { bed: 0.45 }, tick: { wall: -0.5 }, take: { wall: -0.5 }, string: { wall: -0.5 }, latch: { wall: -0.5 }, lap: { seat: 0.43 }, propped: { bed: 0.44 }, supper: { bed: 0.44 }, dial: { bed: 0.44 }, beckon: { bed: 0.44 },
   knock: { wall: -0.52 }, listen: { wall: -0.37 }, reach: { wall: -0.5, shelf: 1.86 }, sleep: { bed: 0.45 },
 };
 
@@ -287,7 +289,21 @@ function reachWith(out, n, h, body, b) {
 
 // --- holding things while standing or walking about -----------------------------
 const steady = (t, s, k = 0.006) => [k * drift(t * 0.9, s), k * drift(t * 0.7, s + 1), k * drift(t * 0.8, s + 2)];
-const HANDLE = () => ({ R: { on: 'chest', at: [-0.25, -0.01, 0.768], dir: [0.02, -0.1, -1], palm: [1, 0, 0], curl: 88, elbow: [-0.3, 1, 0], hangs: true } });
+const HANDLE = (t, dz) => (dz ? {} : { R: { on: 'chest', at: [-0.25, -0.01, 0.768], dir: [0.02, -0.1, -1], palm: [1, 0, 0], curl: 88, elbow: [-0.3, 1, 0], hangs: true } });
+// A hand closed round the middle of something r thick, wherever that is
+const ROUND = (held, dir, palm, r, curl, elbow) => {
+  const d = V(...dir).normalize(), p = V(...palm).addScaledVector(d, -d.dot(V(...palm))).normalize();
+  return { at: V(...held).addScaledVector(p, -r - 0.012).addScaledVector(d, -0.018).toArray(), dir, palm, curl, elbow };
+};
+// Both hands alike, x metres either side. They drift as one, or what is between them would stretch.
+const EITHER = (x, y, z, { dir, palm, r, curl, elbow = [0.7, 0.7, -0.6], k = 0.006 }) => (t) => {
+  const s = steady(t, 5, k);
+  return Object.fromEntries(Object.entries(SIDES).map(([n, q]) => [n, ROUND([x * q + s[0], y + s[1], z + s[2]], [dir[0] * q, dir[1], dir[2]], [palm[0] * q, palm[1], palm[2]], r, curl, [elbow[0] * q, elbow[1], elbow[2]])]));
+};
+const ONE = (held, dir, palm, r, curl, elbow = [-0.5, 0.4, -1]) => (t) => ({ R: ROUND(add(held, steady(t, 5)), dir, palm, r, curl, elbow) });
+const LUGS = { dir: [-0.76, -0.65, 0.02], palm: [-0.12, 0.08, 1], r: 0.006, curl: 84 }; // fingers up round the handles at both ends
+const UNDER = { dir: [-0.5, -0.86, 0.02], palm: [-0.3, 0, 0.95], r: 0.008, curl: 20 }; // palms up under both edges
+// Hands are where they go standing up; sitting down, dz says how much lower they are, and what stands on the floor is let go of.
 const LOADS = {
   torch: (t) => ({ R: {
     at: add([-0.17, -0.34, 1.06], [0.05 * drift(t * 0.5, 3), 0, 0.03 * drift(t * 0.6, 4)]), dir: [0.55, -0.55, 0.1], palm: [0.55, 0.45, -0.5], curl: 78, elbow: [-0.5, 0.5, -0.9] } }),
@@ -307,13 +323,30 @@ const LOADS = {
     L: { at: add([0.08, -0.305, 1.125], steady(t, 5)), dir: [-0.35, -0.55, 0.75], palm: [-0.45, 0.75, 0.4], curl: 42, elbow: [0.4, 0.4, -1] },
   }),
   suitcase: HANDLE, case: HANDLE, can: HANDLE,
+  fishpan: EITHER(0.25, -0.3, 1.0, LUGS), 'fishpan-open': EITHER(0.25, -0.31, 1.02, LUGS), pot: EITHER(0.178, -0.33, 1.05, LUGS), tray: EITHER(0.238, -0.33, 1.02, LUGS), bag: EITHER(0.212, -0.39, 1.1, { ...LUGS, palm: [-0.4, 0.05, 0.9], r: 0.008 }),
+  oventray: EITHER(0.175, -0.33, 1.02, UNDER), foil: EITHER(0.085, -0.31, 1.04, UNDER), laptop: EITHER(0.13, -0.31, 1.0, UNDER), 'case-open': EITHER(0.2, -0.33, 0.98, { ...UNDER, dir: [-0.5, -0.8, -0.3], palm: [-0.3, -0.35, 0.88] }),
+  board: EITHER(0.165, -0.3, 1.03, { ...UNDER, dir: [-0.5, -0.8, -0.32], palm: [-0.36, -0.34, 0.86] }), box: EITHER(0.19, -0.31, 1.05, { dir: [-0.12, -0.75, -0.65], palm: [-1, 0, 0.1], r: 0, curl: 14 }),
+  metronome: EITHER(0.05, -0.31, 1.06, { dir: [-0.12, -0.9, 0.3], palm: [-1, -0.1, 0.1], r: 0, curl: 26 }), sheets: EITHER(0.09, -0.31, 1.13, { dir: [-0.35, -0.55, 0.75], palm: [-0.45, 0.75, 0.4], r: 0, curl: 42 }),
+  pan: ONE([-0.19, -0.27, 1.03], [0.42, -0.9, 0.05], [0.1, 0.15, 0.98], 0.011, 84), boat: ONE([-0.17, -0.31, 1.08], [0.75, -0.6, 0.05], [0.6, 0.75, 0], 0.005, 82), tangerine: ONE([-0.12, -0.32, 1.09], [0.62, -0.75, 0.15], [0.25, 0.3, 0.9], 0.028, 46),
+  knife: ONE([-0.17, -0.31, 1.03], [0.5, -0.8, -0.2], [0.6, 0.25, -0.7], 0.011, 84), shears: ONE([-0.17, -0.31, 1.05], [0.5, -0.8, -0.2], [0.6, 0.25, -0.7], 0.008, 78), card: ONE([-0.1, -0.31, 1.12], [0.35, -0.55, 0.75], [0.45, 0.75, 0.4], 0, 46),
+  key: ONE([-0.14, -0.33, 1.12], [0.5, -0.8, 0.05], [0.4, 0, -0.9], 0.002, 80), cable: ONE([-0.17, -0.3, 1.14], [0.5, -0.8, 0.05], [0.4, 0, -0.9], 0.013, 82), cloth: ONE([-0.13, -0.33, 1.1], [0.8, -0.58, 0], [0.05, 0, -1], 0, 22),
+  bowl: (t) => ({ L: ROUND(add([0.11, -0.31, 1.06], steady(t, 5)), [-0.6, -0.78, 0.05], [-0.1, 0.05, 1], 0.004, 34, [0.5, 0.4, -1]) }),
+  // The lower hand sweeps; the upper one is what it swings about. Sitting, it stands beside the chair.
+  broom: (t, dz) => {
+    const s = steady(t, 5); if (dz) return { R: ROUND(add([-0.33, -0.33, 0.84 - dz], s), [0.2, -0.95, 0.1], [0.95, 0.2, 0], 0.013, 84, [-0.8, 0.3, -0.6]) };
+    return { R: ROUND(add([-0.05, -0.215, 1.22], s), [0.3, -0.9, 0.3], [0.95, 0.3, 0], 0.013, 84, [-0.8, 0.3, -0.5]), L: ROUND(add([0.045, -0.315, 0.9], s), [-0.4, -0.85, 0.15], [-0.9, 0.4, -0.05], 0.013, 84, [0.6, 0.6, -0.8]) };
+  },
+  bike: (t, dz) => (dz ? {} : { L: ROUND([-0.16, -0.31, 1.018], [-0.72, -0.68, -0.1], [-0.1, 0.05, -1], 0.016, 80, [0.6, 0.3, -0.8]), R: ROUND([-0.41, 0.17, 0.94], [-0.62, -0.42, -0.66], [-0.55, -0.1, -0.8], 0, 34, [-0.4, 1, 0]) }),
+  wheelchair: (t, dz) => (dz ? {} : EITHER(0.22, -0.38, 0.92, { dir: [-0.62, -0.78, -0.1], palm: [0, 0.1, -1], r: 0.016, curl: 82, elbow: [0.6, 0.8, -0.4], k: 0 })(t)),
 };
-function load(p, o, t) {
+function load(p, o, t, dz = 0) {
   if (!LOADS[o.carry]) return p;
   if (o.carry === 'suitcase' || o.carry === 'case') p.chest = add(p.chest ?? [0, 0, 0], [0, 4, 0]); // lean away from the weight
   // A letter is for reading, over and over, with a look up between times.
-  if (o.carry === 'letter') p.look = mix3([0.05 * drift(t * 0.8, 9), -0.33, 1.14], [0.4, -3, 1.2], choice(t, 9, 10, 0.3, 0.9));
-  return { ...p, arms: { ...p.arms, ...LOADS[o.carry](t) } };
+  if (o.carry === 'letter') p.look = mix3([0.05 * drift(t * 0.8, 9), -0.33, 1.14 + dz], [0.4, -3, 1.2 + dz], choice(t, 9, 10, 0.3, 0.9));
+  const arms = LOADS[o.carry](t, dz);
+  if (dz) for (const a of Object.values(arms)) if (!a.on) a.at = add(a.at, [0, 0, dz]);
+  return { ...p, arms: { ...p.arms, ...arms } };
 }
 
 // --- walking ---------------------------------------------------------------------
@@ -532,7 +565,7 @@ const placed = (a, b, k) => ({ at: a.map((v, i) => mix(v, b[i], k)), z: 0.14 * k
 
 function sit(t, o = {}) {
   const s = o.seed ?? 0, seat = o.seat ?? 0.4, p = chair(t, s, seat), dz = seat - 0.4, thumb = drift(t * 1.9, s + 16);
-  const u = beats(t, 10, 7.5, s + 41, ['rub', 'back', 'neck', 'forward']), rub = held(u.rub), back = span(u.back, 0, 0.25, 0.75, 1), neck = span(u.neck, 0, 0.27, 0.62, 0.9), forward = held(u.forward);
+  const u = beats(t, 10, 7.5, s + 41, ['rub', 'back', 'neck', 'forward'].map((n) => (LOADS[o.carry] ? '' : n))), rub = held(u.rub), back = span(u.back, 0, 0.25, 0.75, 1), neck = span(u.neck, 0, 0.27, 0.62, 0.9), forward = held(u.forward);
   const fold = shift(t, 19, s + 15, 1.4), crossed = choice(t, 24, s + 18, 0.5, 1.5), stroke = 0.055 * sin(u.rub * 19) * rub;
   const lap = { at: [0.045 + 0.05 * fold, -0.235, 0.565 + dz], dir: [-0.72, -0.6, -0.12], palm: [-0.12, 0.1, -1], curl: 36 + 3 * thumb, elbow: [0.8, 0.4, -0.6] };
   const over = {
@@ -543,7 +576,7 @@ function sit(t, o = {}) {
   // Forearms on the knees, hands together, looking at the floor
   const knees = (n, q) => ({ at: [0.028 * q, -0.45, 0.545 + dz], dir: [-0.5 * q, -0.75, -0.45], palm: [-0.8 * q, 0.35, -0.2], curl: 48 + 4 * thumb, elbow: [0.9 * q, 0.35, -0.3] });
   const hands = (n, own) => toward(toward(own, thigh(n, SIDES[n]), max(rub, back)), knees(n, SIDES[n]), forward, [0, 0, 0.03]);
-  return solve({
+  return solve(load({
     ...p, pelvis: add(p.pelvis, [18 * forward - 6 * back, 0, 0]), spine: add(p.spine, [15 * forward - 4 * back, 0, 0]), chest: add(p.chest, [9 * forward - 5 * back, 0, 0]),
     look: mix3(room(t, s, 7), [0.1, -1.1, 0.2 + 1.5 * back], max(forward, back * 0.6)), tilt: 3 * drift(t * 0.15, s + 4) - 8 * neck,
     legs: {
@@ -551,7 +584,7 @@ function sit(t, o = {}) {
       R: { ...placed([-0.125, -0.34], [0.055, -0.5], crossed), out: 9 - 9 * crossed, pitch: -toes(t, s) * (1 - crossed) },
     },
     arms: { L: toNeck(hands('L', lap), t, neck), R: hands('R', over) },
-  }, o);
+  }, o, t, seat - 0.735), o); // what is carried comes down to just above the lap
 }
 
 function read(t, o = {}) {
@@ -858,17 +891,20 @@ function hug(t, o = {}) {
 
 // --- floor, shelf and bed -------------------------------------------------------------------------------
 function kneel(t, o = {}) {
-  const s = o.seed ?? 0, b = breath(t, s), w = drift(t * 0.3, s + 200), x = 0.24 * (shift(t, 4.3, s + 201, 0.8) - 0.5), z = 0.3;
-  const work = bump(frac(t * 0.8 + 0.6 * drift(t * 0.3, s + 202))), up = span(moment(t, 22, 5.5, s + 203), 0, 0.22, 0.76, 1);
-  const busy = { at: [x + 0.1, -0.41, z + 0.03 * work], dir: [-0.45, -0.8, -0.35], palm: [-0.75, 0.1, -0.6], curl: 34 + 8 * work, elbow: [0.6, 0.6, -0.4] };
+  // On one knee, both hands busy at the height of `top`. With both hands full, it goes in and comes out again: an oven, a low shelf.
+  const s = o.seed ?? 0, b = breath(t, s), w = drift(t * 0.3, s + 200), x = 0.24 * (shift(t, 4.3, s + 201, 0.8) - 0.5), z = o.top ?? 0.3, dip = clamp((0.3 - z) / 0.3, -1.5, 1), by = 0.1 * max(0, dip);
+  const work = bump(frac(t * 0.8 + 0.6 * drift(t * 0.3, s + 202))), up = span(moment(t, 22, 5.5, s + 203), 0, 0.22, 0.76, 1), low = dip > 0 ? dip * (1 - up) : dip;
+  const busy = { at: [x + 0.1, -0.41 + by, z + 0.03 * work], dir: [-0.45, -0.8, -0.35], palm: [-0.75, 0.1, -0.6], curl: 34 + 8 * work, elbow: [0.6, 0.6, -0.4] };
+  const full = LOADS[o.carry]?.(t, 0) ?? {}, slid = shift(t, 6, s + 204, 1.6);
   const thigh = { at: [0.115, -0.28, 0.6], dir: [-0.35, -0.9, -0.2], palm: [-0.1, 0.1, -1], curl: 34, elbow: [0.6, 0.6, -0.4] };
   return solve({
-    sitting: true, b, root: [0.012 * w, 0.05, -0.415], pelvis: [9 - 5 * up, 1.5 * w, 0], spine: [13 - 8 * up + b, -1.5 * w, 14 * x], chest: [11 - 6 * up - 3 * b, 0, 14 * x],
+    sitting: true, b, root: [0.012 * w, 0.05, -0.415], pelvis: [9 + (dip > 0 ? 29 : 9) * low - 5 * up, 1.5 * w, 0], spine: [13 + (dip > 0 ? 16 : 8) * low - 8 * up + b, -1.5 * w, 14 * x], chest: [11 + (dip > 0 ? 14 : 8) * low - 6 * up - 3 * b, 0, 14 * x],
     look: mix3([x, -0.42, z], [0.9, -2, 0.9], up), tilt: 3 * w,
     legs: { L: { at: [0.13, -0.36], out: 8 }, R: { ankle: [-0.11, 0.42, 0.068], pitch: 146, out: 4, knee: [-0.15, -0.7, -1] } },
     arms: {
       L: toward(busy, thigh, up),
-      R: { at: [x - 0.09 + 0.02 * work, -0.4 - 0.02 * work, z + 0.01 + 0.05 * (1 - work)], dir: [0.4, -0.8, -0.4], palm: [0.7, 0.05, -0.65], curl: 44 - 10 * work, elbow: [-0.6, 0.6, -0.4] },
+      R: { at: [x - 0.09 + 0.02 * work, -0.4 + by - 0.02 * work, z + 0.01 + 0.05 * (1 - work)], dir: [0.4, -0.8, -0.4], palm: [0.7, 0.05, -0.65], curl: 44 - 10 * work, elbow: [-0.6, 0.6, -0.4] },
+      ...(full.L && full.R && !full.R.on ? moved(full, [0, -0.06 - 0.12 * slid, z - 1 + 0.02 * up]) : {}),
     },
   }, o);
 }
@@ -1088,9 +1124,380 @@ function wrap(t, o = {}) {
   }, o);
 }
 
+// --- small acts: what people do with their hands between one thing and the next --------------------------
+// The sim puts whoever is at a seat in it. For something done standing there, this gives back the step it took.
+const inFront = (pose, always) => (t, o = {}) => { const out = pose(t, o); return always || o.seat ? { ...out, root: add(out.root, [0, -0.5, 0]) } : out; };
+// Going from one place to another now and then: which two, and how far along
+const hop = (t, every, s, takes = 0.7) => { const x = t / every, i = floor(x); return [i, smooth(((x - i - 0.55 * hash(i, s + 0.3)) * every) / takes)]; };
+// A number from 0 to 1 that changes to another every so often: something is always on the move, if only a little
+const fidget = (t, every, s, takes) => { const [i, k] = hop(t, every, s, takes); return mix(hash(i - 1, s + 0.5), hash(i, s + 0.5), k); };
+// What is carried, held somewhere else: further out, up or down
+const moved = (arms, by) => Object.fromEntries(Object.entries(arms).map(([n, a]) => [n, a.on ? a : { ...a, at: add(a.at, by) }]));
+// Asleep on something too short to lie down on, like a window seat: knees drawn up, and all of it further along, for a spot near the head end.
+function curl(t, o = {}) {
+  const a = sleep(t, o), [x, y, z] = a['thigh.R'], [i, j, k] = a['shin.R'];
+  return { ...a, root: add(a.root, [0.34, 0, 0]), 'thigh.R': [x - 20, y, z], 'shin.R': [i + 26, j, k] };
+}
+// The arms for whatever that is; a book and a plate are only ever held still, so they are not in LOADS.
+const HELD = {
+  book: (t) => ({ L: { at: add([0.1, -0.3, 1.09], steady(t, 5)), dir: [-0.42, -0.72, 0.42], palm: [-0.45, 0.3, 0.8], curl: 30, elbow: [0.7, 0.3, -1] } }),
+  plate: (t) => ({ L: { at: add([0.12, -0.32, 1.06], steady(t, 5)), dir: [-0.41, -0.88, 0.0], palm: [-0.2, 0.0, 0.98], curl: 30, elbow: [0.6, 0.4, -0.9] } }),
+};
+const armsFor = (o, t) => LOADS[o.carry]?.(t, 0) ?? HELD[o.carry]?.(t) ?? {};
+// Something done once, on getting there: up from a to b seconds, and down again from c to d
+const once = (t, a, b, c = 1e9, d = 2e9) => smooth((t - a) / (b - a)) * (1 - smooth((t - c) / (d - c)));
+
+/* Two hands with small things to do on a table or worktop: one is picked up here and put down there, turned
+   about, squared with its neighbour; then both go flat and smooth it all out from the middle. */
+function handiwork(t, s, top, out = 0) {
+  const u = moment(t, 13, 4.4, s + 310), flat = span(u, 0, 0.16, 0.84, 1), wipe = 0.5 - 0.5 * cos(TAU * 2 * clamp((u - 0.16) / 0.68));
+  const hand = (n, q, every) => {
+    const [i, k] = hop(t, every, s + 311 + q), spot = (j) => [q * (0.075 + 0.2 * hash(j, s + 313 + q)), -0.32 - 0.16 * hash(j, s + 315 + q) - out], [x, y] = mix3(spot(i - 1), spot(i), k), fuss = drift(t * 1.7, s + 317 + q);
+    const own = { at: [x + 0.008 * fuss, y + 0.008 * drift(t * 1.4, s + 319 + q), top + 0.052 + 0.085 * bump(k)], dir: [(-0.5 + 0.25 * fuss) * q, -0.78, -0.34], palm: [-0.45 * q, 0.05, -1], curl: 44 + 11 * fuss - 14 * bump(k), elbow: [0.55 * q, 0.5, -0.8] };
+    return toward(own, { ...own, at: [q * (0.07 + 0.17 * wipe), -0.4 - out, top + 0.034], dir: [-0.3 * q, -0.95, -0.06], palm: [0, 0.03, -1], curl: 12, spread: 0.5 }, flat, [0, 0, 0.02]);
+  };
+  const L = hand('L', 1, 2.3), R = hand('R', -1, 1.9), [l, r] = [L, R].map((a) => mix3(a.a.at, a.b.at, a.k)), eye = 0.5 + 0.35 * drift(t * 0.6, s + 321);
+  return { arms: { L, R }, look: [mix(l[0], r[0], eye), mix(l[1], r[1], eye), top] };
+}
+const glance = (t, s, every, lasts) => span(moment(t, every, lasts, s), 0, 0.14, 0.86, 1);
+// Standing at it. The lower it is the further they bend.
+function busy(t, o = {}) {
+  const s = o.seed ?? 0, top = o.top ?? 0.9, low = max(0, 0.9 - top), p = upright(t, s, { every: 11, amount: 0.9, lean: 9 + 118 * low }), { arms, look } = handiwork(t, s, top), up = glance(t, s + 322, 23, 4);
+  return solve({
+    ...p, root: add(p.root, [0, 0.17 * low, -0.45 * low]), arms, look: mix3(look, [1.1 * (hash(floor(t / 23), s + 323) - 0.5), -2, 1.35], up), tilt: 4 * drift(t * 0.2, s + 4),
+    spine: add(p.spine, [2 - 4 * up, 0, 16 * look[0]]), chest: add(p.chest, [2 - 3 * up, 0, 16 * look[0]]),
+  }, o);
+}
+// The same sitting down
+function tinker(t, o = {}) {
+  const s = o.seed ?? 0, seat = o.seat ?? 0.45, top = o.top ?? 0.74, p = chair(t, s, seat, { lean: 5, every: 19 }), { arms, look } = handiwork(t, s, top, 0.02), up = glance(t, s + 324, 21, 4);
+  return solve({
+    ...p, arms, look: mix3(look, [1.6 * (hash(floor(t / 21), s + 325) - 0.5), -2, 1.15], up), tilt: 4 * drift(t * 0.2, s + 4),
+    spine: add(p.spine, [10 - 5 * up, 0, 14 * look[0]]), chest: add(p.chest, [7 - 4 * up, 0, 14 * look[0]]), legs: { L: { at: [0.1, -0.3], out: 6 }, R: { at: [-0.11, -0.22], out: 9, pitch: 16 } },
+  }, o);
+}
+
+// Dough: folded back over itself with the fingers, then pushed away with the heels of both hands and the weight of the back.
+function knead(t, o = {}) {
+  const s = o.seed ?? 0, top = o.top ?? 0.9, x = t * 0.72 + 0.28 * drift(t * 0.23, s + 330), i = floor(x), f = x - i, rest = max(glance(t, s + 331, 26, 5), glance(t, s + 332, 17, 2.6)), work = 1 - rest;
+  const push = smooth(f / 0.42) * (1 - smooth((f - 0.52) / 0.4)) * work, lift = bump((f - 0.55) / 0.45) * work, [j, k] = hop(t, 5.2, s + 333, 0.9), way = 0.22 * mix(hash(j - 1, s + 334) - 0.5, hash(j, s + 334) - 0.5, k);
+  const p = upright(t, s, { every: 15, amount: 0.5, lean: 13 + 9 * push }), hand = (q) => ({
+    at: [q * (0.062 + 0.012 * drift(t, s + 335 + q)) + way * push, -0.335 - 0.13 * push + 0.03 * lift + 0.015 * q * way, top + 0.075 - 0.018 * push + 0.05 * lift],
+    dir: [-0.28 * q, -0.9, 0.12 + 0.2 * push - 0.35 * lift], palm: [-0.1 * q, -0.15 - 0.2 * push, -1], curl: 26 + 40 * lift, elbow: [0.6 * q, 0.6 - 0.4 * push, -0.7] });
+  return solve({
+    ...p, root: add(p.root, [0, 0.03 - 0.045 * push, -0.008 * push]), arms: { L: hand(1), R: hand(-1) }, tilt: 3 * drift(t * 0.18, s + 4),
+    look: mix3([way, -0.42, top], [1.3 * (hash(floor(t / 26), s + 336) - 0.5), -1.8, 1.35], glance(t, s + 331, 26, 5)), chest: add(p.chest, [3 * push, 0, 25 * way * push]),
+  }, o);
+}
+
+/* Holding something out to someone, for as long as it takes them. It is lifted from the chest, offered at arm's length
+   to their hands, looked at, looked up from; now and then drawn back an inch and offered again. With both `seat` and `top`
+   they stay in the chair to do it, and it goes out over the table. */
+function give(t, o = {}) {
+  const s = o.seed ?? 0, u = moment(t, 9, 3.4, s + 340), back = held(u), k = once(t, 0.1, 1.2) * (1 - 0.55 * back), seated = o.seat && o.top, dz = seated ? o.top - 0.87 : o.carry === 'case-open' ? -0.2 : 0, p = seated ? chair(t, s, o.seat, { lean: 2 + 3 * k, every: 19 }) : upright(t, s, { every: 10, amount: 0.7, lean: 2 + 7 * k }), down = choice(t, 3.4, s + 341, 0.42, 0.6);
+  const open = { R: { at: [-0.12, -0.3, 1.02], dir: [0.1, -0.98, 0.1], palm: [0.25, 0.1, 0.97], curl: 20, spread: 0.4, elbow: [-0.5, 0.5, -0.8] } }, own = o.carry === 'candle' ? {} : armsFor(o, t), mine = !own.L && !own.R || own.R?.on ? open : own;
+  return solve({
+    ...p, arms: { L: idle(t, 'L', s + 342), ...(seated ? { L: { at: [0.15, -0.28, o.top + 0.04], dir: [-0.6, -0.78, -0.12], palm: [-0.1, 0.05, -1], curl: 34, elbow: [0.5, 0.4, -0.9] } } : {}), ...moved(mine, [0, -0.2 * k, 0.07 * k + dz]) }, tilt: 5 * back + 2 * drift(t * 0.2, s + 4),
+    look: mix3([0.1 * drift(t * 0.5, s + 343), -1.2, seated ? 1.1 : 1.52], [0, -0.52, 1.08 + dz], down), chest: add(p.chest, [2 * k, 0, mine.L && mine.R ? 0 : (mine.L ? -7 : 7) * k]),
+  }, o);
+}
+
+/* Something off a hook by the door at the height of the eyes: a hand goes up to it, closes, lifts it clear, and brings it
+   down to be looked at. Then they stand there with it. */
+function take(t, o = {}) {
+  const s = o.seed ?? 0, p = upright(t, s, { every: 9, amount: 0.7 }), up = once(t, 0.15, 1.15, 1.9, 3.1), clear = once(t, 1.45, 1.9), shut = once(t, 1.05, 1.4), mull = glance(t, s + 350, 19, 7);
+  const own = LOADS[o.carry]?.(t, 0), kept = own?.R && !own.R.on && !own.L ? own.R : LOADS.key(t, 0).R, look = [0.03, -0.36, 1.12];
+  const hook = { at: [-0.1, -0.44, 1.5 + 0.045 * clear], dir: [0.2, -0.75, 0.5], palm: [0.45, -0.1, -0.85], curl: 26 + 52 * shut, elbow: [-0.7, 0.4, -0.7] };
+  return solve({
+    ...p, spine: add(p.spine, [3 * up, 0, 0]), chest: add(p.chest, [2 * up + 4 * (1 - up) * (1 - mull), 0, 5 * up]), tilt: 3 * drift(t * 0.2, s + 4),
+    look: mix3(mix3(look, [0.3 * drift(t * 0.4, s + 351), -2, 1.35], mull * (1 - up)), [-0.05, -0.5, 1.52], up),
+    arms: { L: idle(t, 'L', s + 352), R: toward({ ...kept, at: add(kept.at, [0.03 * drift(t * 0.5, s + 353), 0, 0.03 * drift(t * 0.37, s + 354) - 0.06 * mull]) }, hook, up, [0, -0.03, 0]) },
+  }, o);
+}
+
+// Reading something on their feet: held up, eyes along the lines, lowered to think, and gone back to.
+function peruse(t, o = {}) {
+  const s = o.seed ?? 0, p = upright(t, s, { every: 13 }), away = glance(t, s + 360, 17, 4.5), near = shift(t, 11, s + 361, 1.2) - 0.5, x = t / 2.5 + 0.35 * drift(t * 0.2, s + 362), line = min(1, frac(x) / 0.86) * (1 - smooth((frac(x) - 0.86) / 0.14));
+  const own = armsFor(o, t), arms = moved((own.L || own.R) && !own.R?.on ? own : LOADS.letter(t, 0), [0, 0.02 * near, 0.05 + 0.03 * near - 0.11 * away]);
+  return solve({
+    ...p, chest: add(p.chest, [5 - 4 * away, 0, 0]), tilt: 3 + 3 * drift(t * 0.14, s + 4), arms: { [arms.L ? 'R' : 'L']: arms.L ? { ...idle(t, 'R', s + 364) } : RIBS, ...arms },
+    look: mix3([0.05 * (0.5 - line), -0.33, 1.16 - 0.03 * frac(t / 37)], [0.9 * (hash(floor(t / 17), s + 363) - 0.4), -2.4, 1.3], away),
+  }, o);
+}
+
+// Eating on their feet: whatever it is in is held up under the chin, so the fork has no way to go and nothing is spilt.
+function graze(t, o = {}) {
+  const s = o.seed ?? 0, p = upright(t, s, { every: 9, amount: 0.9 }), u = moment(t, 6.5, 4.2, s + 550, 0.88), up = span(u, 0.24, 0.48, 0.62, 0.86), dig = span(u, 0, 0.12, 0.2, 0.32), away = glance(t, s + 551, 12, 6) * (1 - 0.8 * up);
+  const chew = softly(drift(t * 0.3, s + 552) + 0.45, 0.1) * 1.1 * sin(t * 8.1) * (1 - up), low = 0.05 * away, dish = { at: [0.07, -0.29, 1.13 - low + 0.02 * up], dir: [-0.6, -0.78, 0.05], palm: [-0.1, 0.05, 1], curl: 34, elbow: [0.5, 0.4, -1] };
+  return solve({
+    ...p, spine: add(p.spine, [2 * up, 0, 0]), chest: add(p.chest, [3 + 3 * up - 3 * away, 0, 0]), tilt: 2 * drift(t * 0.2, s + 4),
+    look: add(mix3([0, -0.36, 1.16], [1.6 * (hash(floor(t / 12), s + 553) - 0.5), -2.2, 1.35], away), [0, 0, 0.012 * chew]),
+    arms: {
+      L: dish, R: toward({ at: [-0.09 + 0.03 * dig, -0.31 + 0.01 * drift(t * 1.3, s + 554), 1.285 - low - 0.02 * dig], dir: [0.6, -0.65, -0.3], palm: [0.5, 0.1, -0.8], curl: 70, elbow: [-0.7, 0.3, -0.8] }, { on: 'head', at: [-0.105, -0.17, 1.47], dir: [0.86, 0.02, 0.32], palm: [0.1, 0.95, -0.2], curl: 70, elbow: [-0.7, 0.3, -0.8] }, up),
+    },
+  }, o);
+}
+
+// Over the table to something on the far side of it: one hand on the edge takes the weight, the other goes out, does it, and comes home.
+function across(t, o = {}) {
+  const s = o.seed ?? 0, seat = o.seat ?? 0.45, top = o.top ?? 0.74, p = chair(t, s, seat, { lean: 3, every: 21 }), u = moment(t, 9.5, 6.4, s + 370), out = max(span(u, 0, 0.2, 0.78, 1), once(t, 0.2, 1.4, 5, 6.4)), [i, k] = hop(t, 2.1, s + 371, 0.8);
+  const spot = (j) => [0.34 * (hash(j, s + 372) - 0.5), -0.68 - 0.08 * hash(j, s + 373)], [x, y] = mix3(spot(i - 1), spot(i), k), flame = o.carry === 'candle', h = top + (flame ? 0.17 : 0.075);
+  const hold = flame ? LOADS.candle(t, 0).R : { dir: [0.18, -0.95, -0.2], palm: [0.25, 0.05, -1], curl: 46 + 9 * drift(t * 1.6, s + 374) };
+  return solve({
+    ...p, pelvis: add(p.pelvis, [15 * out, 0, 0]), spine: add(p.spine, [5 + 13 * out, 0, 8 * out]), chest: add(p.chest, [5 + 7 * out, 0, 12 * out]), look: mix3([0.02, -0.5, top], [x, y, top + 0.05], out), tilt: 3 * drift(t * 0.2, s + 4),
+    legs: { L: { at: [0.11, -0.3], out: 7 }, R: { at: [-0.12, -0.14], out: 9, pitch: 22 } },
+    arms: {
+      L: { at: [0.23, -0.3 - 0.03 * out, top + 0.036], dir: [-0.55, -0.82, -0.08], palm: [0, 0.05, -1], curl: 16, spread: 0.5, elbow: [0.7, 0.5, -0.6] },
+      R: toward({ ...hold, at: [-0.13, -0.34, h], elbow: [-0.6, 0.4, -0.8] }, { ...hold, at: [x, y, h + 0.03 * bump(k)], elbow: [-0.7, 0.1, -0.6] }, out, [0, 0, 0.035]),
+    },
+  }, o);
+}
+
+/* At a list on the wall. With a pen: up to the line, along it, and that is that one done. Then, as without one,
+   a finger goes down what is left, stopping at each. */
+function tick(t, o = {}) {
+  const s = o.seed ?? 0, pen = o.carry === 'pen', p = upright(t, s, { every: 13, amount: 0.7, lean: 2 }), strike = pen ? once(t, 0.2, 1.1, 2.9, 3.9) : 0, u = moment(t, 16, 9.5, s + 380), run = span(u, 0, 0.12, 0.86, 1) * (pen ? once(t, 4, 5) : 1);
+  const [i, k] = hop(t, 1.9, s + 381, 0.45), line = (j) => 1.5 - 0.052 * ((((j % 7) + 7) % 7)), z = mix(line(i - 1), line(i), k), along = smooth((t - 1.35) / 0.9), hand = pen ? { dir: [0.62, -0.73, 0.22], palm: [0.72, -0.3, -0.59], curl: 52, elbow: [-0.6, 0.35, -0.9] } : { dir: [0.16, -0.64, 0.74], palm: [0.32, -0.55, -0.75], curl: 12, each: [0, 52, 58, 56], elbow: [-0.6, 0.35, -0.9] };
+  const own = pen ? { ...LOADS.key(t, 0).R, curl: 60 } : idle(t, 'R', s + 382), y = pen ? -0.415 : -0.4;
+  const at = toward(toward(own, { ...hand, at: [-0.05 + 0.012 * drift(t * 1.2, s + 383), y, z] }, run, [0, -0.05, 0]), { ...hand, at: [0.055 - 0.15 * along, y + 0.012 * once(t, 2.3, 2.6), 1.42] }, strike, [0, -0.02, 0]);
+  return solve({
+    ...p, look: mix3([0.02, -0.5, 1.36], [0, -0.5, z], run), chest: add(p.chest, [2, 0, 3 * run]), tilt: 4 * drift(t * 0.15, s + 4) + 3, arms: { L: toward({ ...HIP, at: [0.152, -0.055, 0.985], dir: [-0.55, -0.75, -0.45], palm: [-0.72, 0.5, 0.05], elbow: [1, 0.45, 0.1] }, RIBS, choice(t, 15, s + 384, 0.5, 1.2), [0.03, -0.06, 0]), R: at },
+  }, o);
+}
+
+// Both hands up a pole, and the end of it into the ceiling: once, twice, three times. Then a face turned up, waiting for an answer.
+function thump(t, o = {}) {
+  const s = o.seed ?? 0, p = upright(t, s, { every: 12, amount: 0.5, lean: -3 }), n = floor(t / 24), T = t - n * 24, due = n && hash(n, s + 390) < 0.4 ? 9 : n ? 1e9 : 0.9, blow = [0, 0.95, 1.95].reduce((a, d) => a + bump((T - due - d) / 0.72), 0), up = p.b * 0.004 + 0.13 * blow;
+  const sag = 0.06 * smooth((T - due - 5) / 3) * (1 - smooth((T - 21) / 2.5)), z = 1.3 + up - sag, lean = 0.02 * drift(t * 0.4, s + 391);
+  return solve({
+    ...p, root: add(p.root, [0, 0.01, -0.016 + 0.014 * blow]), spine: add(p.spine, [-3, 0, 0]), chest: add(p.chest, [-4 - 3 * blow, 0, 0]), look: [0.1 + 0.2 * drift(t * 0.3, s + 392), -0.85, 2.5], tilt: 5 * drift(t * 0.2, s + 393),
+    arms: {
+      L: ROUND([0.0 + lean, -0.32, z + 0.17], [-0.55, -0.62, 0.45], [-0.8, 0.55, 0.1], 0.013, 84, [0.8, 0.1, -0.6]),
+      R: ROUND([0.0 - lean, -0.3, z - 0.19], [0.5, -0.8, 0.2], [0.85, 0.5, 0], 0.013, 84, [-0.7, 0.4, -0.7]),
+    },
+  }, o);
+}
+
+// Curtains: both arms up and wide, a handful of cloth in each, and across until they meet; a tug at the join, and a moment with the hands still in them.
+// With a violin in the left hand the right one does it alone: first one curtain, then the other.
+function curtains(t, o = {}) {
+  const s = o.seed ?? 0, p = upright(t, s, { every: 10, amount: 0.5 }), up = once(t, 0, 1.1), shut = once(t, 1.4, 2.9), down = once(t, 3.8, 5.2), tug = bump((t - 3.05) / 0.55), k = up * (1 - down), stay = glance(t, s + 400, 17, 6) * down;
+  const cloth = (q) => ({ at: [q * mix(0.43, 0.06, shut), -0.36 - 0.05 * bump(shut), 1.62 - 0.05 * shut - 0.035 * tug + 0.006 * drift(t, s + 401 + q)], dir: [-0.1 * q, -0.55, 0.8], palm: [-0.55 * q, -0.45, -0.5], curl: 20 + 58 * once(t, 0.9, 1.3), elbow: [0.85 * q, 0.15, -0.6] });
+  const hem = (q) => ({ at: [q * 0.065, -0.36, 1.2 - 0.04 * drift(t * 0.3, s + 403)], dir: [-0.3 * q, -0.6, 0.65], palm: [-0.7 * q, -0.3, -0.4], curl: 62, elbow: [0.6 * q, 0.3, -0.9] });
+  if (o.carry === 'violin') {
+    const over = once(t, 2.3, 3.2), back = once(t, 3.4, 4.5), x = mix(mix(mix(-0.42, 0.0, once(t, 1.1, 2.2)), 0.2, over), 0.0, back), done = once(t, 4.7, 6), one = cloth(-1), go = up * (1 - done), face = smooth((x + 0.05) / 0.2);
+    return solve({
+      ...p, chest: add(p.chest, [-2 * go, 0, 14 * x * go]), spine: add(p.spine, [0, 0, 12 * x * go]), look: mix3([0.1 * drift(t * 0.3, s + 405), -0.7, 1.15], [x, -0.8, 1.6], go),
+      arms: { L: rest(t, o, true).L, R: toward(toward(idle(t, 'R', s + 403), hem(-1), once(t, 3.8, 4.6, 6.4, 8), [0, -0.05, 0]), { ...one, at: [x, -0.37 - 0.05 * bump(over), 1.58], dir: mix3(one.dir, [0.25, -0.75, 0.55], face), palm: mix3(one.palm, [0.2, -0.6, -0.7], face) }, go, [-0.05, -0.06, 0]) },
+    }, o);
+  }
+  const arm = (n, q) => toward(toward(idle(t, n, s + 404 + q), hem(q), max(stay, once(t, 3.4, 4.2, 6.5, 8.5)), [0, -0.05, 0]), cloth(q), k, [0.05 * q, -0.06, 0]);
+  return solve({ ...p, chest: add(p.chest, [-3 * k + 3 * stay, 0, 0]), look: mix3([0.1 * drift(t * 0.3, s + 405), -0.7, 1.15], [0, -0.8, 1.7], k), arms: { L: arm('L', 1), R: arm('R', -1) } }, o);
+}
+
+/* A string over a window sill, drawn in hand over hand: one pulls while the other goes out for more, and between times
+   it is held still, or felt for a tug. Sitting, the window is at their left. */
+function haul(t, o = {}) {
+  const s = o.seed ?? 0, seated = !!o.seat, rest = glance(t, s + 410, 12, 4.4), pace = t * 0.62 + 0.25 * drift(t * 0.3, s + 411), dz = seated ? o.seat - 0.42 : 0, p = seated ? chair(t, s, o.seat, { lean: -4, every: 23 }) : upright(t, s, { every: 11, amount: 0.6, lean: 7 });
+  const pull = (q) => {
+    const f = frac(pace + (q > 0 ? 0 : 0.5)), home = f < 0.56 ? smooth(f / 0.56) : 1 - smooth((f - 0.56) / 0.44), over = f > 0.56 ? bump((f - 0.56) / 0.44) : 0, k = mix(home, q > 0 ? 0.25 : 0.7, rest), curl = 82 - 50 * over * (1 - rest);
+    // Out over the sill and in to the chest
+    const from = seated ? [q > 0 ? 0.48 : 0.29, q > 0 ? -0.18 : -0.24, 0.76 + dz] : [0.02 * q, -0.53, 1.03], to = seated ? [0.15, -0.28 - 0.02 * q, 0.83 + dz] : [0.045 * q, -0.27, 1.17], at = add(mix3(from, to, k), seated ? [0, -0.02 * over, 0.07 * over] : [0.02 * q * over, 0, 0.07 * over]);
+    return { at, curl, dir: seated ? (q > 0 ? [0.55, -0.75, 0.05] : [0.88, -0.35, 0.05]) : [-0.45 * q, -0.85, 0.1], palm: seated ? [0.3, 0.1, -0.95] : [-0.35 * q, 0.1, -0.93], elbow: seated ? [q > 0 ? 0.35 : -0.5, 0.5, -0.8] : [0.6 * q, 0.45, -0.8] };
+  };
+  const look = seated ? mix3([0.6, -0.3, 0.7 + dz], [1.1, -0.4, 0.3 + dz], 1 - 0.7 * rest) : mix3([0.05, -0.62, 0.95], [0.1, -0.95, 0.45], 1 - 0.7 * rest), sway = drift(t * 0.7, s + 412);
+  return solve({
+    ...p, look, tilt: 4 * drift(t * 0.2, s + 4), arms: { L: pull(1), R: pull(-1) }, ...(seated ? { legs: SEATED } : {}),
+    spine: add(p.spine, seated ? [3, -4, 16 + 2 * sway] : [2 + 1.5 * sway, 0, 0]), chest: add(p.chest, seated ? [3, -3, 16 + 2 * sway] : [3, 0, 3 * sway]),
+  }, o);
+}
+
+/* A string that hangs down outside the glass, with something on the end of it: caught and undone at the height of the
+   eyes, read or turned over in both hands, tied on again, and two tugs. Then a look up after it. */
+function string(t, o = {}) {
+  const s = o.seed ?? 0, n = floor(t / 47), T = t - n * 47, late = n ? 10 * hash(n, s + 420) : 0, long = 9 * hash(n, s + 422), at = (a) => a + late + (a > 6 ? long : 0);
+  const reachUp = once(T, 0.1 + 0.6 * late, 1.2 + 0.6 * late, at(5.5), at(5.5) + 1.3), tie = once(T, at(17), at(17) + 1.3, at(23.5), at(23.5) + 1.4), up = max(reachUp, tie), tug = bump((T - at(22)) / 0.45) + bump((T - at(22) - 0.6) / 0.45), after = once(T, at(23.5), at(23.5) + 0.8, 45.8, 46.9), p = upright(t, s, { every: 14, amount: 0.7, lean: 3 * up });
+  const fuss = (q) => [0.012 * drift(t * 1.9, s + 424 + q), 0.01 * drift(t * 1.6, s + 426 + q), 0.014 * drift(t * 1.7, s + 428 + q)];
+  const high = (q) => ({ at: add([0.045 * q, -0.44, 1.47 + 0.05 * q - 0.05 * tug], fuss(q)), dir: [-0.4 * q, -0.6, 0.65], palm: [-0.75 * q, -0.15, -0.3], curl: 54 + 12 * drift(t * 2, s + 430 + q), elbow: [0.65 * q, 0.35, -0.8] });
+  const low = (q) => { const a = LOADS.letter(t, 0)[q > 0 ? 'L' : 'R']; return { ...a, at: add(a.at, [-0.03 * q, 0, 0.02 * drift(t * 0.6, s + 432)]) }; };
+  const arm = (n, q) => toward(toward(low(q), idle(t, n, s + 433 + q), once(T, at(23.5) + 0.4, at(23.5) + 1.8, 45, 46.9), [0, -0.04, 0]), high(q), up, [0, -0.04, 0]);
+  return solve({
+    ...p, chest: add(p.chest, [4 * (1 - up) * (1 - after), 0, 0]), arms: { L: arm('L', 1), R: arm('R', -1) }, tilt: 3 * drift(t * 0.2, s + 4),
+    look: mix3(mix3([0.03 * drift(t, s + 434), -0.33, 1.14], [0, -0.5, 1.5], up), [0.1, -0.9, 2.05], after * (1 - up)),
+  }, o);
+}
+
+// Bent over the edge of something deep, both arms in it to the elbow: things are turned over, moved aside, lifted for a look and put back.
+function rummage(t, o = {}) {
+  const s = o.seed ?? 0, top = o.top ?? 0.8, low = max(0, 0.95 - top), stop = glance(t, s + 440, 21, 4), found = held(moment(t, 14, 3.6, s + 441)) * (1 - stop), p = upright(t, s, { every: 8, amount: 0.7, lean: 31 + 72 * low - 15 * stop });
+  const hand = (q, every) => {
+    const [i, k] = hop(t, every, s + 442 + q, 0.55), spot = (j) => [q * (0.03 + 0.15 * hash(j, s + 444 + q)), -0.39 - 0.1 * hash(j, s + 446 + q)], [x, y] = mix3(spot(i - 1), spot(i), k), dig = bump(frac(t * 0.7 + 0.5 * q + 0.6 * drift(t * 0.35, s + 448 + q)));
+    const lift = q < 0 ? found : 0, z = top - 0.09 + 0.05 * dig + 0.05 * bump(k) + 0.24 * lift + 0.1 * stop;
+    return { at: [x * (1 - 0.6 * lift), mix(y, -0.38, lift), z], dir: [-0.3 * q, -0.7, -0.65 + 0.5 * lift + 0.5 * stop + 1.6 * max(0, top - 0.8)], palm: [-0.7 * q, 0.2, -0.6 + 0.5 * lift], curl: 32 + 34 * dig + 20 * lift, elbow: [0.65 * q, 0.6, -0.3] };
+  };
+  const L = hand(1, 2.2), R = hand(-1, 1.8), x = 0.5 * (L.at[0] + R.at[0]);
+  return solve({
+    ...p, root: add(p.root, [0, 0.05 + 0.2 * low, -0.03 - 0.5 * low]), arms: { L, R }, look: mix3(mix3([x, -0.46, top - 0.12], R.at, found), [1.8 * (hash(floor(t / 21), s + 449) - 0.5), -1.6, 1.3], stop), tilt: 5 * drift(t * 0.25, s + 4),
+    spine: add(p.spine, [0, 0, 40 * x]), chest: add(p.chest, [0, 0, 40 * x]),
+  }, o);
+}
+
+/* At a door from inside or out: a hand to the lock and the other flat on the wood. A key goes at it, misses, misses again, and is in;
+   without one the handle is turned slowly, and held while they listen. */
+function latch(t, o = {}) {
+  const s = o.seed ?? 0, key = o.carry === 'key' || o.carry === 'keys', up = once(t, 0, 0.8), p = upright(t, s, { every: 14, amount: 0.4, lean: 6 + 3 * up }), stab = key ? [1.1, 2.1].reduce((a, d) => a + bump((t - d) / 0.8), 0) : 0, home = key ? once(t, 3.1, 3.8) : once(t, 0.8, 1.2);
+  const again = held(moment(max(0, t - 5), 9, 3, s + 450)), round = (key ? once(t, 3.9, 5) : once(t, 1.6, 3)) * (1 - 0.6 * again), ear = glance(t, s + 451, 11, 5), off = key ? (1 - home) * 0.03 * drift(t * 1.9, s + 452) : 0;
+  const lock = { at: [-0.1 + off, -0.375 - (key ? 0.035 * stab + 0.05 * home : 0.055), 1.05 + 0.8 * off + 0.004 * drift(t, s + 453)], dir: [0.4, -0.88, -0.05], palm: [0.45 + 0.5 * round, 0, -0.9 + 0.5 * round], curl: key ? 78 : 62, elbow: [-0.6, 0.5, -0.8 + 0.3 * round] };
+  const wood = { at: [0.17, -0.44, 1.3 + 0.02 * drift(t * 0.4, s + 454)], dir: [-0.2, -0.3, 0.92], palm: [-0.05, -0.97, -0.25], curl: 10, spread: 0.6, elbow: [0.8, 0.3, -0.8] };
+  return solve({
+    ...p, chest: add(p.chest, [4, 0, 5]), arms: { R: toward(idle(t, 'R', s + 455), lock, up, [0, -0.06, 0]), L: toward(toward(idle(t, 'L', s + 456), { at: [0.22, -0.32, 1.08], dir: [-0.15, -0.95, 0.15], palm: [-0.75, -0.2, -0.6], curl: 24, elbow: [0.7, 0.4, -0.8] }, once(t, 0.2, 1.1)), wood, once(t, 0.7, 1.8)) },
+    look: mix3([-0.08, -0.5, 1.05], [0.35, -0.7, 1.42], ear * once(t, 4, 5)), tilt: 7 * ear * once(t, 4, 5) + 2 * drift(t * 0.2, s + 4),
+  }, o);
+}
+
+/* A violin that is not being played. `poise`: still up under the chin, the bow taken off the strings and hanging from the hand.
+   `rest`: down at their side by the neck; with a `top`, the other hand does one small thing there first. `lap`: sitting, with it across the knees. props.js hangs it from the hands given here. */
+function poise(t, o = {}) {
+  const s = o.seed ?? 0, p = upright(t, s, { every: 9, amount: 1 }), along = unit(VIOLIN.along), ease = 0.09 * (fidget(t, 5, s + 460, 1.2) - 0.5), look = shift(t, 6, s + 461, 0.9);
+  return solve({
+    ...p, neck: [6 - 2 * look, 7 - 4 * look, 11 - 10 * look], head: [5 - 3 * look, 6 - 4 * look, 12 - 16 * look + 3 * drift(t * 0.3, s + 462)],
+    arms: {
+      L: { on: 'chest', at: add(add(VIOLIN.chin, times(along, 0.37)), [0.012, 0.004, -0.045]), dir: [-0.42, -0.3, 0.85], palm: [-0.7, 0.55, -0.15], curl: 50, each: times([1, 0.7, 0.4, 0], 9 * drift(t * 1.1, s + 463)), elbow: [0.05, -0.45, -1] },
+      R: { at: [-0.24 + ease, -0.2 + 0.5 * ease, 0.86 + 0.012 * drift(t * 0.33, s + 464)], dir: [0.22, -0.62, -0.75], palm: [0.85, 0.1, -0.3], curl: 54, elbow: [-0.6, 0.8, -0.4] },
+    },
+  }, o);
+}
+function rest(t, o = {}, only) {
+  const s = o.seed ?? 0, p = upright(t, s, { every: 11 }), down = choice(t, 9, s + 470, 0.4, 1), lift = 0.05 * choice(t, 13, s + 471, 0.4, 1.4), at = o.top ? once(t, 0.2, 1.3, 5, 6.4) : 0, arms = {
+    L: { at: [0.2 + 0.006 * drift(t * 0.6, s + 472), -0.24, 1.04 + lift], dir: [-0.5, -0.82, 0.15], palm: [-0.75, 0.45, 0.1], curl: 66, elbow: [0.5, 0.7, -0.8] },
+    R: { at: [-0.25, -0.14 + 0.02 * drift(t * 0.35, s + 473), 0.84 + 0.4 * lift], dir: [0.12, -0.5, -0.85], palm: [0.9, 0.05, -0.1], curl: 56, elbow: [-0.4, 1, -0.2] },
+  };
+  if (only) return arms;
+  if (at) arms.R = toward(arms.R, { at: [-0.06 + 0.02 * drift(t * 1.6, s + 474), -0.4 + 0.02 * drift(t * 1.3, s + 475), o.top + 0.14], dir: [0.3, -0.75, -0.55], palm: [0.6, 0, -0.75], curl: 64, elbow: [-0.6, 0.5, -0.6] }, at, [0, -0.04, 0.05]);
+  const bow = o.top ? 90 * max(0, 0.95 - o.top) * at : 0;
+  return solve({
+    ...p, look: mix3(mix3(room(t, s), [0.22, -0.4, 0.95], down), [-0.05, -0.45, (o.top ?? 1) + 0.08], at), tilt: 2 * drift(t * 0.2, s + 4), arms,
+    pelvis: add(p.pelvis, [0.4 * bow, 0, 0]), spine: add(p.spine, [0.35 * bow, 0, 0]), chest: add(p.chest, [2 * down + 0.25 * bow, 0, 0]),
+  }, o);
+}
+function lap(t, o = {}) {
+  const s = o.seed ?? 0, seat = o.seat ?? 0.43, p = chair(t, s, seat, { lean: -3, every: 25 }), down = 1 - 0.85 * choice(t, 10, s + 480, 0.4, 1), feel = 1.6 * fidget(t, 5, s + 481, 1.1), dz = seat - 0.43;
+  return solve({
+    ...p, spine: add(p.spine, [7 * down, 0, 0]), chest: add(p.chest, [7 * down, 0, 0]), look: mix3([0.9, -2.2, 1.15], [0.1 * feel, -0.36, 0.62 + dz], down), tilt: 3 * drift(t * 0.15, s + 4), legs: { L: { at: [0.13, -0.34], out: 8 }, R: { at: [-0.13, -0.33], out: 9 } },
+    arms: {
+      L: { at: [0.215 + 0.006 * drift(t * 0.5, s + 482), -0.315, 0.685 + dz], dir: [-0.35, -0.85, -0.25], palm: [-0.35, 0.25, -0.9], curl: 64, each: times([1, 0.7, 0.4, 0], 10 * drift(t * 1.2, s + 483)), elbow: [0.7, 0.5, -0.6] },
+      R: { at: [-0.15 + 0.05 * feel, -0.29, 0.69 + dz], dir: [0.3, -0.88, -0.2], palm: [0.2, 0.1, -1], curl: 58, elbow: [-0.7, 0.5, -0.6] },
+    },
+  }, o);
+}
+
+// Both sides of a coat held wide open, for someone to see there is nothing in it: one side offered, then the other, and a shrug.
+function shown(t, o = {}) {
+  const s = o.seed ?? 0, p = upright(t, s, { every: 7, amount: 0.8, lean: -3 }), k = once(t, 0.2, 1.4), way = (shift(t, 4.6, s + 560, 1.1) - 0.5) * 2, shrug = held(moment(t, 8, 2.2, s + 561)), slack = 0.07 * choice(t, 9, s + 562, 0.3, 1.2);
+  const hand = (n, q) => toward(idle(t, n, s + 563 + q), { at: [q * (0.45 - slack + 0.05 * q * way) + 0.02 * drift(t * 0.6, s + 565 + q), -0.2, 1.1 + 0.05 * shrug - 0.5 * slack + 0.02 * drift(t * 0.5, s + 567 + q)], dir: [0.35 * q, -0.85, 0.35], palm: [-0.45 * q, -0.3, 0.8], curl: 64, elbow: [0.9 * q, 0.5, -0.6], shrug: 9 * shrug }, k, [0.03 * q, -0.08, 0]);
+  return solve({ ...p, pelvis: add(p.pelvis, [0, 0, 7 * way * k]), chest: add(p.chest, [-3, 0, 9 * way * k]), look: [0.15 * drift(t * 0.4, s + 569), -2.2, mix(1.5, o.top ?? 2.4, k)], tilt: 5 * shrug + 3 * drift(t * 0.2, s + 4), arms: { L: hand('L', 1), R: hand('R', -1) } }, o);
+}
+
+// A tune with nothing to play it on: one forearm held up across the chest, and four fingers going up and down it.
+function finger(t, o = {}) {
+  const s = o.seed ?? 0, p = upright(t, s, { every: 8, amount: 1.1 }), beat = t * 1.6 + 0.2 * drift(t * 0.3, s + 490), note = (j) => floor(hash(j, s + 491) * 4), i = floor(beat), hit = smooth(frac(beat) / 0.42) * (1 - smooth((frac(beat) - 0.5) / 0.5)), stop = glance(t, s + 492, 15, 3.4), slide = 0.07 * (shift(t, 3.7, s + 493, 0.4) - 0.5);
+  return solve({
+    ...p, spine: add(p.spine, [2, 2 * sin(beat * 0.8), 0]), look: mix3([0.02, -0.3, 1.15], [0.6, -2, 1.45], stop), tilt: 5 + 4 * drift(t * 0.25, s + 4), chest: add(p.chest, [3, 0, 0]),
+    arms: {
+      L: { at: [-0.075, -0.3, 1.08 + 0.008 * drift(t * 0.7, s + 494)], dir: [-0.94, -0.3, 0.16], palm: [-0.15, 0.6, -0.75], curl: 30, elbow: [0.7, 0.05, -0.8] },
+      R: { at: [slide - 0.01, -0.35, 1.185 + 0.01 * stop], dir: [0.84, -0.05, -0.5], palm: [-0.35, 0.25, -0.9], curl: 40, each: [0, 1, 2, 3].map((f) => (1 - stop) * ((f === note(i) ? 38 * hit : 0) - 14)), spread: 0.3, elbow: [-0.75, 0.3, -0.75] },
+    },
+  }, o);
+}
+
+/* Sitting on the floor against a wall 48 cm behind: down it with the back sliding, then knees up, arms over them.
+   `weep` is the same with the face in the arms. A `seat` says they are down there already. */
+const floored = (weep) => (t, o = {}) => {
+  const s = o.seed ?? 0, b = breath(t, s), c = weep ? caught(t, s) : 0, w = drift(t * 0.13, s + 500), up = weep ? glance(t, s + 501, 38, 8) : 0, bow = weep ? 1 - up : 0.8 * choice(t, 12, s + 502, 0.35, 1.6), back = weep ? 0 : (1 - bow) * choice(t, 9, s + 503, 0.5, 1.4), rub = 0.02 * sin(t * 1.1 + 2 * drift(t * 0.3, s + 504));
+  const pose = solve({
+    sitting: true, b, root: [0, 0.35, -0.79], pelvis: [-12 + 7 * bow, 1.5 * w, 0], spine: [16 + 10 * bow - 6 * back + b - 2 * c, 0, 2 * w], chest: [9 + 11 * bow - 9 * back - 3 * b - 4 * c, 0, 0], tilt: 4 * w,
+    ...(weep ? { neck: [15 + 9 * bow, 0, 0], head: [12 + 18 * bow - 2 * c, 3 * w, 0] } : { look: mix3(mix3([1.4 * (shift(t, 8, s + 505, 0.8) - 0.5), -2, 0.65], [0.02, -0.25, 0.2], bow), [0.3 * w, -1.6, 1.6], back) }),
+    legs: { L: { at: [0.105, -0.265], out: 5, knee: [0.12, -0.5, 1] }, R: { at: [-0.1, -0.24 - 0.025 * shift(t, 23, s + 506, 1.4)], out: 7, knee: [-0.1, -0.5, 1] } },
+    arms: {
+      // Over the knees with one wrist held; or folded on top of them, for a face to go into
+      L: toward({ shrug: 5 * c, at: [-0.035, -0.155, 0.4], dir: [-0.75, -0.55, -0.4], palm: [-0.2, 0.25, -0.95], curl: 56 + 6 * drift(t * 0.6, s + 507), elbow: [0.9, 0.3, 0.1] }, { shrug: 5 * c, at: [-0.09, 0.0, 0.47], dir: [-0.97, -0.1, -0.1], palm: [0, 0.1, -1], curl: 26, elbow: [0.9, -0.1, -0.1] }, weep ? bow : 0),
+      R: toward({ shrug: 5 * c, at: [0.0 + rub, -0.19, 0.375], dir: [0.45, -0.7, -0.55], palm: [0.5, 0.3, -0.8], curl: 38 + 6 * drift(t * 0.7, s + 508), elbow: [-0.9, 0.3, 0.1] }, { shrug: 5 * c, at: [0.09 + 1.2 * rub, -0.03, 0.5], dir: [0.97, -0.1, -0.1], palm: [0, 0.1, -1], curl: 26, elbow: [-0.9, -0.1, -0.1] }, weep ? bow : 0),
+    },
+  }, o);
+  return t >= 1.9 || o.seat ? pose : mixed(stand(t, { ...o, carry: undefined }), pose, max(1e-6, smooth(t / 1.9)));
+};
+
+/* Sitting up in a hospital bed: hips on the mattress (seat), back against the raised end, legs out straight under the covers.
+   Only the left hand does things; the right one lies where it is.
+     propped  resting, or with a book held up      supper  from a tray across the lap
+     dial     out to the locker by the pillow      beckon  a hand held out to someone across the room: come here, show me */
+function inBed(t, o, act) {
+  const s = o.seed ?? 0, seat = o.seat ?? 0.44, b = breath(t, s, 0.22), w = drift(t * 0.09, s + 510), z = seat - 0.44, book = act === 'propped' && o.carry === 'book', [i, k] = hop(t, 8, s + 511, 1.6), pat = 5 * drift(t * 0.9, s + 512);
+  const lie = (j) => [[0.07, -0.2, 0.66], [0.17, -0.16, 0.62], [0.02, -0.12, 0.72], [0.12, -0.27, 0.64]][floor(hash(j, s + 513) * 4)];
+  const lapped = { at: add(mix3(lie(i - 1), lie(i), k), [0, 0, z + 0.05 * bump(k)]), dir: [-0.62, -0.75, -0.1], palm: [-0.15, 0.1, -1], curl: 34 + pat, elbow: [0.8, 0.5, -0.5] };
+  let L = lapped, look = room(t, s, 8), p = { pelvis: [-31, 1.5 * w, 0], spine: [3 + b, 0, 2 * w], chest: [7 - 3 * b, 0, 0] }, tilt = 5 * drift(t * 0.12, s + 4);
+  if (book) {
+    const u = moment(t, 19, 5, s + 514), up = span(u, 0, 0.2, 0.75, 1), sink = 0.03 * shift(t, 23, s + 515, 2);
+    L = { at: [0.1, -0.13 + 0.02 * up, 0.93 + z - sink - 0.07 * up], dir: [-0.42, -0.72, 0.42], palm: [-0.45, 0.3, 0.8], curl: 30, elbow: [0.7, 0.3, -1] };
+    look = mix3([0.02 * drift(t * 1.4, s + 516), -0.16, 1.02 + z - sink], [0.4, -3, 1.2], up); p.chest = [12 - 3 * b, 0, 0];
+  } else if (act === 'supper') {
+    const u = moment(t, 9, 5.6, s + 517, 0.9), up = span(u, 0.2, 0.46, 0.62, 0.86), dip = span(u, 0, 0.12, 0.18, 0.28), chew = softly(drift(t * 0.27, s + 518) + 0.4, 0.1) * 0.014 * sin(t * 7.3) * (1 - up);
+    L = toward({ at: [0.12 - 0.03 * dip, -0.3, 0.75 + z - 0.025 * dip], dir: [-0.5, -0.7, -0.3], palm: [-0.55, 0.1, -0.8], curl: 68, elbow: [0.7, 0.4, -0.8] }, { at: [0.115, 0.03, 1.01 + z], dir: [-0.86, 0.1, 0.3], palm: [-0.1, 0.95, -0.2], curl: 68, elbow: [0.7, 0.2, -0.8] }, up);
+    look = add(mix3([0, -0.35, 0.7 + z], [-0.9, -1.6, 1.15], glance(t, s + 519, 15, 5) * (1 - up)), [0, 0, chew]); p.chest = [13 + 3 * up - 3 * b, 0, 0]; p.spine = [6 + 3 * up, 0, 0];
+  } else if (act === 'dial') {
+    const out = once(t, 0.2, 1.7, 5.4, 7), turnIt = drift(t * 1.3, s + 520);
+    L = toward(lapped, { at: [0.64, 0.24, 0.69 + z], dir: [0.86, 0.35, -0.25 + 0.1 * turnIt], palm: [0.15 + 0.25 * turnIt, -0.2, -0.95], curl: 48, elbow: [0.3, 0.7, -0.8] }, out, [0.02, -0.1, 0.05]);
+    look = mix3(look, [0.95, 0.2, 0.66 + z], out); p = { pelvis: [-31 + 5 * out, 4 * out, 4 * out], spine: [3 + 4 * out, 13 * out, 9 * out], chest: [7 - 3 * b, 12 * out, 13 * out] };
+  } else if (act === 'beckon') {
+    const out = max(once(t, 0.1, 1.2, 5, 6.3), t > 12 ? 0.8 * glance(t, s + 521, 16, 5) : 0), fold = bump((t - 1.7) / 0.9) + bump((t - 2.8) / 0.9);
+    L = toward(lapped, { at: [0.14, -0.27, 1.06 + z + 0.02 * drift(t * 0.6, s + 522)], dir: [-0.05, -0.92, 0.35], palm: [-0.35, 0.25, 0.9], curl: 12 + 48 * fold, spread: 0.5, elbow: [0.6, 0.4, -0.8] }, out, [0, -0.02, 0]);
+    look = mix3(look, [0.1, -3, 1.35], out); p.chest = [7 + 7 * out - 3 * b, 0, 0]; p.spine = [3 + 4 * out, 0, 0];
+  }
+  return {
+    ...p, b, sitting: true, root: [0.004 * w, 0.05, seat - 0.8], look, tilt, arms: { L, R: { at: [-0.2, -0.13, 0.58 + z + 0.004 * b], dir: [0.18, -0.95, -0.12], palm: [0.1, 0.05, -1], curl: 42, elbow: [-0.6, 0.8, -0.3] } },
+    legs: Object.fromEntries(Object.entries(SIDES).map(([n, q]) => [n, { ankle: [0.085 * q, -0.68 - 0.006 * q, seat + 0.05], pitch: -58, out: 8, knee: [0.15 * q, 0, 1] }])),
+  };
+}
+const abed = (act) => (t, o = {}) => solve(inBed(t, o, act), o);
+
+/* One gets the other up the pillows and holds on a moment longer than the job needs. The one in the bed (partner: 1) is
+   propped(); the one on their feet starts from a chair beside it, BEDSIDE giving the bed from there. Both are given the same `pair`.
+   A sway, another, and over; let down again; then the pillow and the covers are put straight, and two steps back to the chair. */
+export const BEDSIDE = { at: [0.339, -1.322], turn: -2.1208, stand: [0.568, -0.74] };
+function embrace(t, o = {}) {
+  const s = o.pair ?? 0, sway = bump((t - 1.2) / 1.1) + bump((t - 2.5) / 1.1), heave = once(t, 3.8, 5.0, 6.4, 8.2), clasp = 1 - once(t, 9.2, 11.4), own = (o.seed ?? 0) + (o.partner ? 0.4 : 0);
+  const hers = inBed(t, { ...o, seed: s + 530, carry: undefined }, 'propped'), c = cos(BEDSIDE.turn), i = sin(BEDSIDE.turn);
+  hers.pelvis = add(hers.pelvis, [clasp * 7 + 3 * sway + 11 * heave, 0, 0]); hers.root = add(hers.root, [0, 0.035 * heave, 0.012 * sway + 0.035 * heave]);
+  const away = once(t, 53, 54), last = once(t, 54, 55.2), gone = 0.5 * (away + last), base = mix3([...BEDSIDE.stand, 0], [0, -0.5, 0], gone), tidy = (1 - clasp) * (1 - once(t, 51, 52.6)), p = upright(t, s + 531, { every: 13, amount: 0.5 * (1 - clasp) });
+  const stoop = clasp * (1 - 0.1 * sway - 0.2 * heave) + 0.62 * tidy, his = {
+    ...p, root: [base[0] + p.root[0], base[1] + p.root[1] + 0.03 * stoop, -0.05 * stoop], pelvis: add(p.pelvis, [44 * stoop, 0, 0]), spine: add(p.spine, [19 * stoop, 0, 0]), chest: add(p.chest, [11 * stoop, 0, 0]),
+  };
+  const [H, B] = [his, hers].map((x) => skeleton({ root: x.root, pelvis: x.pelvis, spine: x.spine, chest: x.chest }, [...TRUNK, 'neck', 'head']));
+  // From the bed's side of things to the chair's, and back
+  const toChair = (v) => [BEDSIDE.at[0] + v.x * c - v.y * i, BEDSIDE.at[1] + v.x * i + v.y * c, v.z], toBed = (v) => { const x = v.x - BEDSIDE.at[0], y = v.y - BEDSIDE.at[1]; return [x * c + y * i, y * c - x * i, v.z]; };
+  if (o.partner) {
+    const neck = toBed(H.point('chest', [-0.03, 0.12, 1.33])), arm = { at: neck, dir: [-0.75, -0.55, 0.25], palm: [-0.5, 0.75, -0.1], curl: 22, elbow: [0.9, 0.3, -0.5] };
+    return solve({ ...hers, look: mix3(hers.look, [-0.35, -0.6, 1.25], clasp), tilt: hers.tilt * (1 - clasp) + 13 * clasp + drift(t * 0.3, own + 542), arms: { ...hers.arms, L: toward(hers.arms.L, arm, clasp, [0.05, -0.08, 0.05]) } }, o);
+  }
+  const back = toChair(B.point('chest', [-0.04, 0.12, 1.2])), far = toChair(B.point('chest', [0.13, 0.1, 1.27])), fuss = (q) => [0.03 * drift(t * 0.9, s + 532 + q), 0.03 * drift(t * 0.8, s + 534 + q), 0.02 * drift(t * 1.1, s + 536 + q)];
+  const [j, k] = hop(t, 6, s + 537, 1), puff = (n) => (n % 2 ? [[0.6, -1.3, 0.78], [0.3, -1.26, 0.62]] : [[0.72, -1.2, 0.7], [0.18, -1.2, 0.56]]), [pL, pR] = [0, 1].map((n) => add(mix3(puff(j - 1)[n], puff(j)[n], k), fuss(n)));
+  const work = (n, q, at) => toward(idle(t, n, own + 538 + q), { at, dir: [-0.35 * q, -0.85, -0.3], palm: [-0.4 * q, 0.1, -0.9], curl: 36 + 14 * drift(t * 1.2, own + 540 + q), elbow: [0.7 * q, 0.3, -0.6] }, tidy, [0, -0.05, 0]);
+  const pace = (v, n, k) => ({ at: add(mix3([BEDSIDE.stand[0], BEDSIDE.stand[1]], [0, -0.5], k), v), z: 0.12 * k * (1 - k), out: n });
+  return solve({
+    ...his, look: mix3(mix3([0.1, -1.6, 1.2], [0.4, -1.25, 0.75], tidy), [BEDSIDE.stand[0] - 0.35, BEDSIDE.stand[1] - 0.9, 0.95], clasp), tilt: 15 * clasp + 3 * (1 - clasp) * drift(t * 0.2, own + 541),
+    legs: { L: pace([0.125, 0.0], 9, last), R: pace([-0.115, 0.07], 12, away) },
+    arms: {
+      L: toward(work('L', 1, pL), { at: back, dir: [-0.55, -0.8, 0.1], palm: [-0.75, 0.6, 0.1], curl: 18, elbow: [1, 0.1, -0.4] }, clasp, [0.06, 0.04, 0]),
+      R: toward(work('R', -1, pR), { at: far, dir: [0.7, -0.68, 0.1], palm: [0.65, 0.7, 0.1], curl: 18, elbow: [-1, -0.05, -0.2] }, clasp, [-0.06, 0.04, 0.03]),
+    },
+  }, o);
+}
+
 export const POSES = {
-  stand, walk, sit, read, eat, cook, wash, water, phone, call, dance, violin, ukulele, play, search, torch, cry, hug, kneel, reach, sleep,
-  carry, knock, listen, write, wrap, toast, wave, window,
+  stand, walk, sit, read, eat, cook, wash, water, phone, call: inFront(call), dance, violin, ukulele, play, search, torch, cry, hug, kneel: inFront(kneel), reach, sleep,
+  carry, knock, listen: (t, o = {}) => { const a = listen(t, o); return o.seat ? { ...a, root: add(a.root, [0, 0.17, 0]) } : a; }, write, wrap, toast, wave, window,
+  ahead: inFront(stand, true), busy: inFront(busy), tinker, knead, give: (t, o = {}) => (o.top ? give : inFront(give))(t, o), take, peruse: inFront(peruse), graze: inFront(graze), across, tick, thump, curtains, haul, string, rummage: inFront(rummage), latch, poise, rest, lap, finger, shown, curl,
+  slump: floored(false), weep: floored(true), propped: abed('propped'), supper: abed('supper'), dial: abed('dial'), beckon: abed('beckon'), embrace,
 };
 
 // Part of the way from one pose to another. Joints turn the short way round, and

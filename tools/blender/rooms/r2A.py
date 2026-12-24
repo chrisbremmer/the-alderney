@@ -99,7 +99,7 @@ def rest(x, y, z):
 
 def build(cast=True):
     cream = (0.88, 0.8, 0.6)
-    trim = shell(wall=(0.88, 0.15, 0.24), trim=cream, ceiling=(0.6, 0.5, 0.36), floor='beige_wall_001', floor_tint=(1, 1, 1), wainscot=False, floor_size=2.1)
+    trim = shell(wall=(0.95, 0.09, 0.23), trim=cream, ceiling=(0.6, 0.5, 0.36), floor='beige_wall_001', floor_tint=(1, 1, 1), wainscot=False, floor_size=2.1)
     door(trim, tint=(0.02, 0.34, 0.33))
     # Lino in two colours, cut in squares
     m = bpy.data.objects['floor'].data.materials[0]; n, l = m.node_tree.nodes, m.node_tree.links
@@ -108,13 +108,42 @@ def build(cast=True):
     mx.data_type, mx.blend_type = 'RGBA', 'MULTIPLY'; mx.inputs['Factor'].default_value = 1
     ck.inputs['Scale'].default_value = 1 / 0.325
     ck.inputs['Color1'].default_value, ck.inputs['Color2'].default_value = (1.05, 0.86, 0.55, 1), (0.36, 0.055, 0.035, 1)
-    l.new(co.outputs['Object'], ck.inputs['Vector']); l.new(src, mx.inputs['A']); l.new(ck.outputs[0], mx.inputs['B']); l.new(mx.outputs['Result'], p.inputs['Base Color'])
+    l.new(co.outputs['Object'], ck.inputs['Vector']); l.new(src, mx.inputs['A'])
+    def vec(op, a, b=None):
+        q = n.new('ShaderNodeVectorMath'); q.operation = op; l.new(a, q.inputs[0])
+        if b is not None: q.inputs[1].default_value = b
+        return q.outputs[0]
+    cell = vec('MULTIPLY', co.outputs['Object'], (1 / 0.325, 1 / 0.325, 0)); each, tone = n.new('ShaderNodeTexWhiteNoise'), n.new('ShaderNodeMapRange')
+    tone.inputs['To Min'].default_value, tone.inputs['To Max'].default_value = 0.74, 1.12; l.new(vec('FLOOR', cell), each.inputs['Vector']); l.new(each.outputs['Value'], tone.inputs['Value'])
+    sep, far, gap, joint = n.new('ShaderNodeSeparateXYZ'), n.new('ShaderNodeMath'), n.new('ShaderNodeMapRange'), n.new('ShaderNodeMath')
+    l.new(vec('ABSOLUTE', vec('SUBTRACT', vec('FRACTION', cell), (0.5, 0.5, 0))), sep.inputs[0]); far.operation = 'MAXIMUM'; l.new(sep.outputs[0], far.inputs[0]); l.new(sep.outputs[1], far.inputs[1])
+    gap.inputs['From Min'].default_value, gap.inputs['From Max'].default_value, gap.inputs['To Min'].default_value, gap.inputs['To Max'].default_value = 0.484, 0.492, 1, 0.16; l.new(far.outputs[0], gap.inputs['Value'])
+    joint.operation = 'MULTIPLY'; l.new(tone.outputs[0], joint.inputs[0]); l.new(gap.outputs[0], joint.inputs[1])
+    laid = n.new('ShaderNodeVectorMath'); laid.operation = 'SCALE'; l.new(ck.outputs[0], laid.inputs[0]); l.new(joint.outputs[0], laid.inputs['Scale']); l.new(laid.outputs[0], mx.inputs['B'])
     dirt, ramp = n.new('ShaderNodeTexNoise'), n.new('ShaderNodeMapRange'); dirt.inputs['Scale'].default_value, dirt.inputs['Detail'].default_value = 3.2, 7
     ramp.inputs['From Min'].default_value, ramp.inputs['From Max'].default_value, ramp.inputs['To Min'].default_value, ramp.inputs['To Max'].default_value = 0.35, 0.7, 0.16, 0.5
     l.new(co.outputs['Object'], dirt.inputs['Vector']); l.new(dirt.outputs[0], ramp.inputs['Value']); l.new(ramp.outputs[0], p.inputs['Roughness'])
     grime, wear = n.new('ShaderNodeMix'), n.new('ShaderNodeMapRange'); grime.data_type, grime.blend_type = 'RGBA', 'MULTIPLY'; grime.inputs['B'].default_value = (0.5, 0.42, 0.33, 1)
     wear.inputs['From Min'].default_value, wear.inputs['From Max'].default_value, wear.inputs['To Max'].default_value = 0.5, 0.75, 0.8
     l.new(dirt.outputs[0], wear.inputs['Value']); l.new(wear.outputs[0], grime.inputs['Factor']); l.new(mx.outputs['Result'], grime.inputs['A']); l.new(grime.outputs['Result'], p.inputs['Base Color'])
+    # Where the shine has been walked off it, and flour carried about
+    def worn(x, y):
+        X, Y = x * 5.2 - 2.6, y * 4.4; k = cloud(x * 2, y * 2, 51, 6, 5)
+        a = 0.5 * np.exp(-((Y - 3.2) / 0.24) ** 2) * ease(-1.9, -1.2, X) * ease(2.0, 1.2, X) + 0.42 * np.exp(-((Y - 1.42) / 0.3) ** 2) * ease(-1.9, -1.3, X) * ease(1.1, 0.4, X) + 0.4 * np.exp(-((X - 0.82) / 0.22) ** 2) * ease(0.3, 0.9, Y)
+        a = a * ease(0.28, 0.72, k); c = [np.full_like(x, v) for v in (0.17, 0.13, 0.09)]
+        def dust(w, much):
+            nonlocal a
+            m = np.clip(w * much, 0, 1); a = a * (1 - m) + m
+            for i, v in enumerate((0.62, 0.55, 0.4)): c[i] = c[i] * (1 - m) + v * m
+        speck = ease(0.45, 0.7, cloud(x * 4, y * 4, 77, 14, 3))
+        for px, py, pr in ((-0.35, 1.5, 0.26), (-1.45, 1.55, 0.2), (0.5, 1.75, 0.2), (0.75, 2.5, 0.2)): dust(ease(pr, 0.03, np.hypot(X - px, (Y - py) * 1.6)) * speck, 0.5)
+        scuff = ease(0.3, 0.6, cloud(x * 5, y * 5, 90, 14, 3))
+        for i in range(9):  # out to the hall and back
+            t = i / 8; fx_, fy_ = 0.66 + 0.1 * math.sin(i * 1.3) + (0.075 if i % 2 else -0.075), 1.55 + 2.5 * t
+            sole = np.hypot((X - fx_) / 0.046, (Y - fy_ - 0.03) / 0.078) < 1; heel = np.hypot((X - fx_) / 0.034, (Y - fy_ + 0.09) / 0.04) < 1
+            dust((sole | heel) * scuff, 0.55 * (1 - 0.6 * t))
+        return [*c, np.clip(a, 0, 0.85)]
+    surf('wear', 1, 1, lambda u, v: (u * 5.2 - 2.6, v * 4.4, 0.0005), art('wear', 1040, 880, worn, 0.85, alpha=True))
     # Gloss paint to waist height, with a line where the brush stopped
     blue = scanned('beige_wall_001', 1.6, tint=(0.02, 0.09, 0.4), sat=0.2, val=1.4, bump=0.8, rough_add=-0.4)
     line = material('line', (0.9, 0.55, 0.08), 0.4)
@@ -237,7 +266,7 @@ def build(cast=True):
             g -= sd * math.exp(-(((x - sx) ** 2 + (y - sy) ** 2) / sr ** 2) ** 1.6)
         return (x, y, g)
     surf('masa', 80, 34, dough, masa, (-0.72, 2.16, z))
-    place('wooden_spoon', (-0.83, 2.1, z + 0.27), 0.6, 1.25, tilt=(1.15, 0.0))
+    place('wooden_spoon', (-0.53, 2.24, z + 0.225), -1.1, 1.25, tilt=(0.3, 0.0))
 
     pile(-1.76, 2.12, z, 0.13, 0.13, 46, 0.22); pile(-1.52, 2.0, z, 0.08, 0.05, 14, 0.16)
     for i, (x, y) in enumerate(((-1.42, 2.32), (-1.2, 2.3), (-1.3, 2.05), (-1.12, 2.02))):  # laid open, some with their spoonful
@@ -271,7 +300,7 @@ def build(cast=True):
     for i in range(75):
         a = Q.random() * 6.28; r = Q.random() ** 0.5
         place('food_lime_01', (0.02 + 0.19 * r * math.cos(a), 1.4 + 0.14 * r * math.sin(a), 0.13 + 0.026 * (i % 5)), a, 0.95, tilt=(Q.random() * 3, Q.random() * 3))
-    place('plastic_bottle_gallon', (0.08, 2.0, 0), 0.4, 1.0); place('plastic_bottle_gallon', (0.24, 2.12, 0), 1.4, 1.0)
+    place('plastic_bottle_gallon', (-0.02, 2.4, 0), 0.4, 1.0); place('plastic_bottle_gallon', (0.24, 2.12, 0), 1.4, 1.0)
 
     # --- back wall: counter, steamers, stove ----------------------------------------
     def tiles(x, y):
@@ -296,9 +325,17 @@ def build(cast=True):
         box('cupboard door', (0.45, 0.02, 0.68), (-2.35 + i * 0.49, 3.838, 0.12), front, 0.006); box('handle', (0.09, 0.02, 0.014), (-2.2 + i * 0.49, 3.82, 0.72), steel, 0.004)
     # Stove: two rings lit, two pots too big for it
     sx, sy = -0.28, 4.08
-    hob = material('stove enamel', (0.74, 0.7, 0.58), 0.22, Coat_Weight=0.4); iron = material('iron', (0.02, 0.02, 0.022), 0.6)
+    hob = scanned('beige_wall_001', 0.7, tint=(0.4, 0.34, 0.22), sat=0.6, val=1.1, bump=0.4, rough_add=-0.15); iron = material('iron', (0.02, 0.02, 0.022), 0.6)
     box('stove', (0.62, 0.6, 0.885), (sx, sy, 0), hob, 0.012); box('stove back', (0.62, 0.03, 0.1), (sx, 4.36, 0.88), hob, 0.008)
-    box('oven glass', (0.42, 0.01, 0.3), (sx, 3.777, 0.3), dark, 0.01); tube('oven rail', [(sx - 0.24, 3.765, 0.68), (sx, 3.752, 0.68), (sx + 0.24, 3.765, 0.68)], 0.008, steel)
+    box('oven door', (0.58, 0.03, 0.56), (sx, 3.775, 0.17), hob, 0.012); box('oven frame', (0.49, 0.016, 0.37), (sx, 3.758, 0.215), scanned('beige_wall_001', 0.7, tint=(0.62, 0.52, 0.34), val=1.1, bump=0.3, rough_add=-0.2), 0.006)
+    box('oven glass', (0.43, 0.03, 0.31), (sx, 3.757, 0.245), material('oven glass', (0.012, 0.009, 0.007), 0.12, Coat_Weight=1.0), 0.004); box('plinth', (0.6, 0.02, 0.09), (sx, 3.79, 0.0), dark, 0.002)
+    for q in (0.36, 0.45): tube('oven shelf', [(sx - 0.2, 3.7415, q), (sx + 0.2, 3.7415, q)], 0.0022, steel)
+    tube('oven rail', [(sx - 0.25, 3.77, 0.68), (sx - 0.24, 3.73, 0.68), (sx + 0.24, 3.73, 0.68), (sx + 0.25, 3.77, 0.68)], 0.008, steel)
+    def towel_art(x, y):
+        c = np.ones(x.shape + (3,)) * (0.74, 0.68, 0.54); q = np.mod(x * 5, 1); c[(q > 0.3) & (q < 0.52)] = (0.7, 0.05, 0.04); c[(q > 0.6) & (q < 0.66)] = (0.04, 0.12, 0.36); c[(y < 0.12) & (y > 0.07)] = (0.7, 0.05, 0.04)
+        k = 0.7 + 0.45 * cloud(x, y, 61, 5, 4); return [c[..., i] * k for i in range(3)]
+    surf('tea towel', 40, 30, lambda u, v: (sx - 0.02 + (u - 0.5) * (0.27 - 0.03 * v) + 0.006 * math.sin(v * 9), 3.72 - 0.004 - 0.012 * (1 - v) * (1 + math.sin(u * 19 + v * 2)) , 0.235 + 0.02 * math.sin(u * 5) + v * (0.455 - 0.02 * math.sin(u * 5))), art('tea towel', 260, 380, towel_art, 0.95, bump=0.001), thick=0.004)
+    surf('tea towel', 20, 4, lambda u, v: (sx - 0.02 + (u - 0.5) * 0.24, 3.714 + 0.03 * v, 0.69 - 0.004 * math.cos(v * 6.283)), material('towel top', (0.6, 0.5, 0.4), 0.95), thick=0.003)
     for i in range(5):
         lathe('knob', [(0, 0), (0.02, 0), (0.018, 0.022), (0, 0.024)], (sx - 0.22 + i * 0.11, 3.78, 0.81), dark, 20).rotation_euler = (PI / 2, 0, 0)
     flame, tip = glow('gas flame', (0.03, 0.16, 1.0), 38), glow('gas tip', (0.12, 0.42, 1.0), 14)
@@ -313,7 +350,7 @@ def build(cast=True):
                 a, h = k / 26 * 6.283, Q.uniform(0.85, 1.2)
                 f = lathe('flame', [(0.0035, 0), (0.0052, 0.012 * h), (0.0036, 0.03 * h), (0, 0.045 * h)], (c[0] + 0.05 * math.cos(a), c[1] + 0.05 * math.sin(a), 0.899), flame if k % 3 else tip, 8)
                 f.rotation_euler = (0, 0.85, a); f.lightgroup = group('gas')
-            lamp('gas', (c[0], c[1] - 0.115, 0.925), 12, (0.05, 0.22, 1.0), 0.03)
+            lamp('gas', (c[0], c[1] - 0.115, 0.925), 22, (0.05, 0.22, 1.0), 0.03)
     def stockpot(x, y, z, r, h, m, lid=True, tilt=0.0):
         lathe('pot', [(0, 0), (r - 0.01, 0), (r, 0.01), (r, h * 0.3), (r * 1.006, h * 0.31), (r, h * 0.32), (r, h - 0.004), (r + 0.008, h), (r - 0.004, h - 0.003), (r - 0.005, 0.02), (0, 0.02)], (x, y, z), m, 72)
         for s in (-1, 1):
@@ -325,10 +362,11 @@ def build(cast=True):
     stockpot(sx - 0.15, sy - 0.12, 0.956, 0.143, 0.27, alu); stockpot(sx + 0.152, sy - 0.12, 0.956, 0.14, 0.31, speckle, True, 0.09)
 
     # Three steamers. The spare is an older make.
-    cloudy = [material('steamer tier', c, 0.32, Alpha=0.62) for c in ((0.7, 0.76, 0.72), (0.74, 0.62, 0.34))]
+    cloudy = [material('steamer tier', c, 0.32, Alpha=0.62) for c in ((0.7, 0.76, 0.72), (0.6, 0.2, 0.045))]
+    cloudy[1].node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = 0.86; burnt = material('burnt orange', (0.4, 0.085, 0.02), 0.35)
     amber = glow('pilot', (1.0, 0.28, 0.04), 9)
     def steamer(x, y, z, k, turn, lid=True):
-        body, tier, r = (white, white, old)[k], cloudy[k == 2], 0.142
+        body, tier, r = (white, white, burnt)[k], cloudy[k == 2], 0.142
         lathe('steamer base', [(0, 0), (r * 1.02, 0), (r * 1.1, 0.02), (r * 1.08, 0.09), (r * 0.98, 0.115), (0, 0.115)], (x, y, z), body, 64)
         d = Vector((math.sin(turn), -math.cos(turn), 0))
         o = lathe('dial', [(0, 0), (0.026, 0), (0.023, 0.018), (0, 0.02)], Vector((x, y, z + 0.055)) + d * (r * 1.085), dark if k < 2 else steel, 28); o.rotation_euler = (PI / 2, 0, turn)
@@ -345,32 +383,35 @@ def build(cast=True):
             lathe('steamer lid', [(r * 1.04, 0), (r * 1.02, 0.014), (r * 0.8, 0.045), (r * 0.3, 0.058), (0, 0.06)], (x, y, e), tier, 64)
             lathe('lid knob', [(0.02, 0.055), (0.018, 0.072), (0.028, 0.08), (0.022, 0.09), (0, 0.092)], (x, y, e), body, 24)
         return e
-    steamer(-2.12, 4.08, 0.9, 0, 0.1); steamer(-1.72, 4.1, 0.9, 1, -0.05); e = steamer(-1.3, 4.06, 0.9, 2, 0.35, False)
-    o = lathe('steamer lid', [(0.148, 0), (0.145, 0.014), (0.114, 0.045), (0.043, 0.058), (0, 0.06)], (-1.3, 4.24, 0.93), cloudy[1], 64); o.rotation_euler = (-1.25, 0, 0)
+    steamer(-2.17, 4.08, 0.9, 0, 0.1); steamer(-1.8, 4.1, 0.9, 1, -0.05); e = steamer(-1.43, 4.05, 0.9, 2, 0.3, False)
+    for q, prof in ((cloudy[1], [(0.148, 0), (0.145, 0.014), (0.114, 0.045), (0.043, 0.058), (0, 0.06)]), (burnt, [(0.02, 0.055), (0.018, 0.072), (0.028, 0.08), (0.022, 0.09), (0, 0.092)])):
+        lathe('steamer lid', prof, (-1.115, 4.31, 1.046), q, 64).rotation_euler = (1.33, 0, 0.12)
+    # Its flex, slung over the rim out of the way
+    ivory = material('ivory', (0.85, 0.78, 0.6), 0.4)
+    tube('flex', [(-1.3, 4.1, 0.94), (-1.21, 4.06, 0.908), (-1.15, 3.96, 0.907), (-1.22, 3.87, 0.907), (-1.3, 3.86, 0.908), (-1.245, 3.93, 0.915), (-1.235, 4.03, 1.05), (-1.27, 4.03, e + 0.012), (-1.33, 3.96, e + 0.016), (-1.375, 3.888, e - 0.01), (-1.385, 3.876, e - 0.1)], 0.0058, ivory)
+    box('loose plug', (0.05, 0.036, 0.05), (-1.385, 3.875, e - 0.155), ivory, 0.01, (0, 0.12, 0)); box('loose plug', (0.026, 0.026, 0.03), (-1.387, 3.875, e - 0.112), ivory, 0.008, (0, 0.12, 0))
+    for q in (-0.012, 0.012): tube('pin', [(-1.391 + q, 3.875, e - 0.15), (-1.394 + q, 3.875, e - 0.185)], 0.0042, material('pin', (0.75, 0.5, 0.18), 0.25, 1.0))
     # One socket, and everything that hangs off it
     def soot(x, y):
         d = np.hypot((x - 0.5) * 1.1, (y - 0.42) * 0.8 - 0.06 * np.sin(x * 9)); return [0.03, 0.017, 0.008, np.clip(1.05 * ease(0.5, 0.08, d) * (0.6 + 0.6 * cloud(x, y, 4, 5, 4)), 0, 0.85)]
-    qx, qz = -0.84, 1.08
+    qx, qz, big = -0.84, 1.05, 1.25
     surf('mark', 1, 1, lambda u, v: (qx - 0.21 + u * 0.42, D - 0.0155, qz - 0.1 + v * 0.58), art('mark', 200, 260, soot, 0.8, alpha=True, through=0.05))
     box('socket', (0.088, 0.012, 0.088), (qx, D - 0.02, qz), white, 0.004)
     stack = [(0, 0.0, 0.092, old), (0.016, 0.078, 0.086, dark), (-0.014, 0.154, 0.092, old), (0.02, 0.232, 0.082, red), (-0.006, 0.306, 0.088, old)]
     ends = []
     for i, (dx, dz, s, q) in enumerate(stack):
-        yy = D - 0.055 - i * 0.012
-        box('adaptor', (s, 0.076, 0.071), (qx + dx, yy, qz + 0.014 + dz), q, 0.007, (0.0, (0.05, -0.07, 0.04, -0.09, 0.12)[i], 0))
+        dx, dz, s = dx * big, dz * big, s * big; yy = D - 0.066 - i * 0.014
+        box('adaptor', (s, 0.076 * big, 0.071 * big), (qx + dx, yy, qz + 0.014 + dz), q, 0.007, (0.0, (0.05, -0.07, 0.04, -0.09, 0.12)[i], 0))
         for side in ((-1,), (1, 0), (-1, 1), (1, 0), (-1, 1))[i]:
-            px, py = (qx + dx + side * (s / 2 + 0.019), yy) if side else (qx + dx, yy - 0.054)
-            box('plug', (0.042, 0.042, 0.036) if side else (0.042, 0.034, 0.038), (px, py, qz + 0.026 + dz), (lead, pale_lead)[(i + side) % 2], 0.007); ends.append((px + side * 0.016, py - (0 if side else 0.014), qz + 0.04 + dz, side))
-    box('strip light', (0.03, 0.004, 0.006), (qx - 0.004, D - 0.142, qz + 0.36), glow('strip lamp', (1.0, 0.05, 0.02), 14), 0.001).lightgroup = group('tube')
-    goals = [(-1.98, 4.22, 0.94), (-1.6, 4.22, 0.94), (-1.02, 4.3, 0.905), (-0.99, 4.05, 0.905), (-0.62, 4.33, 0.905), (-1.15, 4.31, 1.72), (-0.7, 4.32, 0.905), (-0.5, 4.36, 1.62), (-0.58, 4.36, 1.0)]
+            px, py = (qx + dx + side * (s / 2 + 0.022), yy) if side else (qx + dx, yy - 0.066)
+            box('plug', (0.05, 0.05, 0.044) if side else (0.05, 0.04, 0.046), (px, py, qz + 0.026 + dz), (lead, pale_lead)[(i + side) % 2], 0.007); ends.append((px + side * 0.016, py - (0 if side else 0.014), qz + 0.04 + dz, side))
+    box('strip light', (0.036, 0.004, 0.012), (qx + 0.01, D - 0.17, qz + 0.445), glow('strip lamp', (1.0, 0.04, 0.015), 34), 0.001).lightgroup = group('tube')
+    goals = [(-2.03, 4.22, 0.94), (-1.67, 4.22, 0.94), (-0.95, 4.33, 0.905), (-0.93, 4.12, 0.905), (-0.62, 4.33, 0.905), (-1.15, 4.31, 1.72), (-0.7, 4.32, 0.905), (-0.5, 4.36, 1.62), (-0.58, 4.36, 1.0)]
     for i, ((ex, ey, ez, side), g) in enumerate(zip(ends, goals)):
         out = side or (-1 if g[0] < ex else 1)
         low = min(ez, g[2]) - (0.0 if g[2] > 1.2 else -0.012)
         tube('lead', [(ex, ey, ez), (ex + out * 0.05, ey - 0.02, ez - 0.02), (ex * 0.6 + g[0] * 0.4 + out * 0.03, (ey + g[1]) / 2, max(0.908, low * 0.55 + ez * 0.35)), ((ex + g[0] * 3) / 4, g[1], max(0.908, g[2] - 0.04)), g], 0.0055, (lead, pale_lead, lead, old)[i % 4])
-    box('loose plug', (0.036, 0.042, 0.032), (-1.0, 3.86, 0.9), old, 0.007, (0, 0, 0.7))
-    for q in (-0.008, 0.008): tube('pin', [(-1.0 + q + 0.014, 3.845 + q, 0.918), (-0.985 + q + 0.014, 3.828 + q, 0.918)], 0.0025, steel)
-    tube('lead', [(-1.015, 3.876, 0.916), (-1.06, 3.92, 0.906), (-1.0, 3.99, 0.906), (-1.09, 4.05, 0.906), (-1.03, 3.93, 0.912), (-1.12, 3.9, 0.906), (-1.16, 4.0, 0.93)], 0.0042, old)
-    place('plastic_thermos', (-2.42, 4.0, 0.9), 0.5, 0.95)
+    place('plastic_thermos', (-2.46, 4.0, 0.9), 0.5, 0.95)
 
     # Shelf, holy picture, calendar
     box('shelf', (1.5, 0.23, 0.028), (-1.86, D - 0.115, 1.66), wood, 0.004)
@@ -396,10 +437,10 @@ def build(cast=True):
         g = surf(name, 1, 1, lambda u, v: ((u - 0.5) * w, 0, v * h), art(name, px, int(px * h / w), draw, 0.35), (x, D - 0.014, z), (0, lean, 0))
         for dx in (-w / 2, w / 2): box('frame', (0.024, 0.026, h + 0.024), (x + dx, D - 0.014, z - 0.012), f, 0.005)
         for dz in (0, h): box('frame', (w + 0.024, 0.026, 0.024), (x, D - 0.014, z + dz - 0.012), f, 0.005)
-    framed('print', -0.82, 1.68, 0.34, 0.45, lady, (0.8, 0.5, 0.12))
+    framed('print', -0.82, 1.61, 0.34, 0.45, lady, (0.8, 0.5, 0.12))
     petals = [material('paper flower', c, 0.8) for c in ((0.95, 0.35, 0.02), (0.9, 0.62, 0.05), (0.75, 0.04, 0.16))]
     for i in range(17):  # paper marigolds round the frame
-        t = i / 16; a = PI * (1.12 - 1.24 * t); x, zz = -0.82 + 0.235 * math.cos(a), 1.9 + 0.3 * math.sin(a)
+        t = i / 16; a = PI * (1.12 - 1.24 * t); x, zz = -0.82 + 0.235 * math.cos(a), 1.83 + 0.3 * math.sin(a)
         for ring, (r, q) in enumerate(((0.034, 0.0), (0.024, 0.009), (0.012, 0.016))):
             o = surf('flower', 28, 1, lambda u, v: (v * r * (1 + 0.16 * math.sin(u * 6.283 * 7)) * math.cos(u * 6.283), v * r * (1 + 0.16 * math.sin(u * 6.283 * 7)) * math.sin(u * 6.283), 0.006 * v), petals[(i * 2 + i // 3) % 3], (x, D - 0.03 - q, zz), (PI / 2, 0, i + ring))
     def month(x, y):
@@ -437,25 +478,52 @@ def build(cast=True):
     lathe('tape roll', [(0.02, 0), (0.034, 0), (0.034, 0.04), (0.02, 0.04), (0.02, 0)], (fx + 0.04, fy - 0.026, pt + 0.001), material('tape roll', (0.05, 0.3, 0.6), 0.4), 32)
     box('phone', (0.156, 0.076, 0.009), (fx, fy, pt + 0.027), material('phone', (0.015, 0.015, 0.02), 0.25), 0.004, (-0.62, 0, 0.12))
     box('phone screen', (0.146, 0.068, 0.0015), (fx, fy - 0.001, pt + 0.0252), glow('phone screen', (0.45, 0.72, 1.0), 16), 0.0004, (-0.62, 0, 0.12)).lightgroup = group('phone')
-    lamp('phone', (fx - 0.03, fy - 0.045, pt + 0.03), 3, (0.5, 0.74, 1.0), 0.012)
+    lamp('phone', (fx - 0.03, fy - 0.045, pt + 0.03), 6, (0.5, 0.74, 1.0), 0.012)
     # Delivery bags
-    nylon = [scanned('cotton_jersey', 0.25, tint=t, bump=0.5, sat=0.2, val=1.3, rough_add=-0.2) for t in ((0.95, 0.2, 0.015), (0.02, 0.3, 0.26))]
-    shine = material('reflective strip', (0.85, 0.87, 0.86), 0.25, 0.7); black = scanned('cotton_jersey', 0.2, tint=(0.04, 0.04, 0.045))
-    def bag(x, y, z, turn, k=0, open_=False, s=1.0):
-        w, d, h = 0.42 * s, 0.33 * s, 0.36 * s; root = Matrix.Translation((x, y, z)) @ Matrix.Rotation(turn, 4, 'Z'); made = []
-        def part(size, at, m, bev=0.004, rot=(0, 0, 0)): made.append(box('bag', size, at, m, bev, rot))
-        if open_:
-            for q in (-1, 1): part((0.02, d, h), (q * (w / 2 - 0.01), 0, 0), nylon[k], 0.008); part((w, 0.02, h), (0, q * (d / 2 - 0.01), 0), nylon[k], 0.008)
-            part((w - 0.03, d - 0.03, 0.01), (0, 0, 0.12), foil); part((w, 0.018, d), (0, d / 2 + 0.02, h - 0.02), nylon[k], 0.008, (-0.32, 0, 0)); part((w - 0.04, 0.004, d - 0.04), (0, d / 2 + 0.008, h), foil, 0.001, (-0.32, 0, 0))
-        else: part((w, d, h), (0, 0, 0), nylon[k], 0.022); part((w + 0.006, d + 0.006, 0.05), (0, 0, h - 0.055), nylon[k], 0.02)
-        part((w + 0.004, 0.004, 0.035), (0, -d / 2 - 0.001, h * 0.42), shine, 0.001)
-        part((0.004, d, 0.035), (-w / 2 - 0.001, 0, h * 0.42), shine, 0.001)
-        for q in (-0.28, 0.28): part((0.03, 0.006, h * 0.86), (q * w, -d / 2 - 0.003, 0), black, 0.002)
-        for q in (-1, 1): part((0.012, 0.012, h * 0.98), (q * (w / 2 - 0.004), -d / 2 + 0.003, 0.003), black, 0.004)
-        t = tube('strap', [(-0.28 * w, -d / 2 - 0.004, h * 0.84), (-0.2 * w, -d / 2 - 0.03, h * 1.1), (0, -d / 2 - 0.02, h * 1.2), (0.2 * w, -d / 2 - 0.03, h * 1.1), (0.28 * w, -d / 2 - 0.004, h * 0.84)], 0.007, black); made.append(t)
+    nylon = [scanned('cotton_jersey', 0.12, tint=t, bump=1.6, sat=0.2, val=1.2, rough_add=-0.12) for t in ((0.85, 0.17, 0.015), (0.02, 0.27, 0.23))]
+    shine = material('reflective strip', (0.42, 0.42, 0.38), 0.45, 0.35); black = scanned('cotton_jersey', 0.2, tint=(0.03, 0.03, 0.034)); sleeve = material('clear pocket', (0.5, 0.52, 0.5), 0.12, Coat_Weight=1.0)
+    def bag(x, y, z, turn, k=0, open_=False, s=1.0, side=False, seed=1):
+        w, d, h, rr = 0.42 * s, 0.33 * s, 0.36 * s, 0.05 * s; made = []
+        root = Matrix.Translation((x, y, z + (w / 2 if side else 0))) @ Matrix.Rotation(turn, 4, 'Z') @ (Matrix.Rotation(-PI / 2, 4, 'Y') if side else Matrix.Identity(4))
+        def skin_at(px, py, pz):  # how far the padding bulges here
+            m = min(abs(2 * px / w), abs(2 * py / d), 1); up = math.sin(PI * min(1, max(0, pz / h))) ** 0.7
+            return s * (0.024 * (1 - m * m) * up + 0.004 * math.sin(px * 31 + pz * 27 + seed) * math.cos(pz * 38 - py * 29 + seed * 2) + 0.0035 * math.sin((px + py) * 57 - pz * 44 + seed) * up)
+        def wall(u, pz, off=0.0):
+            c, q = math.cos(u * 2 * PI), math.sin(u * 2 * PI); m = max(abs(c), abs(q)); c, q = c / m, q / m
+            hw, hd = w / 2 - rr, d / 2 - rr; ix, iy = c * w / 2, q * d / 2; ax, ay = max(-hw, min(hw, ix)), max(-hd, min(hd, iy)); ex, ey = ix - ax, iy - ay; L = math.hypot(ex, ey) or 1
+            nx, ny = ex / L, ey / L; g = rr + skin_at(ix, iy, pz) + off
+            return Vector((ax + nx * g, ay + ny * g, pz))
+        def shell_(u, v):
+            if open_:
+                if v < 0.06: b = wall(u, 0.0); return (b.x * v / 0.06, b.y * v / 0.06, 0)
+                pz = h * (v - 0.06) / 0.94; b = wall(u, pz); return (b.x, b.y, pz + 0.006 * math.sin(u * 25 + seed) * (v > 0.97))
+            if v < 0.05: b = wall(u, 0.0); return (b.x * v / 0.05 * 0.96, b.y * v / 0.05 * 0.96, 0)
+            if v < 0.72: t = (v - 0.05) / 0.67; pz = h * 0.95 * t; b = wall(u, pz); q = 1 - 0.04 * max(0, 1 - t * 14); return (b.x * q, b.y * q, pz)
+            t = (v - 0.72) / 0.28; b = wall(u, h * 0.95); q = math.cos(min(1, t * 3) * PI / 2) * 0.07 + 0.93 if t < 0.333 else 0.93 * (1 - (t - 0.333) / 0.667); px, py = b.x * q, b.y * q
+            return (px, py, h * (0.95 + 0.05 * math.sin(min(1, t * 3) * PI / 2)) - s * 0.028 * (1 - (q / 0.93) ** 2 if t > 0.333 else 0) + s * 0.004 * math.sin(px * 40 + seed) * math.sin(py * 50))
+        made.append(surf('bag', 96, 60, shell_, nylon[k], thick=0.0 if not open_ else 0.006))
+        ring = lambda pz, off: [wall((i % 40) / 40, pz, off) for i in range(41)]
+        made.append(tube('piping', ring(h * (0.985 if open_ else 0.945), 0.002), 0.0052 * s, black)); made.append(tube('piping', ring(0.012, 0.0), 0.0052 * s, black))
+        if not open_: made.append(tube('bag zip', ring(h - 0.062 * s, 0.001), 0.0042 * s, black)); made.append(box('zip pull', (0.012, 0.006, 0.035), wall(0.79, h - 0.1 * s, 0.006), steel, 0.002))
+        else:
+            made.append(surf('lining', 72, 24, lambda u, v: (lambda b: (b.x * min(1, v / 0.3) * 0.955, b.y * min(1, v / 0.3) * 0.945, 0.1 * h if v < 0.3 else h * (0.1 + 0.89 * (v - 0.3) / 0.7)))(wall(u, h * (0.1 if v < 0.3 else 0.1 + 0.89 * (v - 0.3) / 0.7))), foil))
+            def flap(u, v, off=0.0):  # thrown back, foil to the front
+                t = v * d * 1.02; b = 0.025 * math.sin(u * PI) + 0.006 * math.sin(u * 14 + v * 9 + seed); return ((u - 0.5) * w * (1 - 0.06 * v ** 6), d / 2 + 0.016 + 0.34 * t - b * v + off, h * 0.985 + 0.93 * t - 0.03 * (2 * u - 1) ** 2 * v)
+            made.append(surf('flap', 30, 20, flap, foil)); made.append(surf('flap', 30, 20, lambda u, v: flap(u, v, 0.014), nylon[k], thick=0.004))
+            made.append(tube('piping', [Vector(flap(*p, 0.006)) for p in [(0, i / 6) for i in range(6)] + [(0.02, 1)] + [(i / 6, 1) for i in range(1, 6)] + [(0.98, 1)] + [(1, 1 - i / 6) for i in range(1, 7)]], 0.0055 * s, black))
+        def strip(x0_, x1_, z0_, z1_, m, off, name='webbing'):
+            def fn(u, v):
+                px, pz = x0_ + (x1_ - x0_) * u, z0_ + (z1_ - z0_) * v; return (px, -d / 2 - skin_at(px, -d / 2, pz) - off, pz)
+            made.append(surf(name, 12, 12, fn, m, thick=0.0015))
+        strip(-w * 0.42, w * 0.42, h * 0.3, h * 0.3 + 0.02 * s, shine, 0.003)
+        for q in (-0.3, 0.3): strip(q * w - 0.013 * s, q * w + 0.013 * s, 0.01, h * 0.8, black, 0.004)
+        strip(-0.075 * s, 0.075 * s, h * 0.42, h * 0.72, sleeve, 0.004, 'slip pocket'); strip(-0.06 * s, 0.06 * s, h * 0.45, h * 0.68, card, 0.0065, 'slip')
+        for j in range(3): strip(-0.045 * s, (0.02 + 0.015 * j) * s, h * (0.62 - 0.05 * j), h * (0.632 - 0.05 * j), ink, 0.0085, 'slip')
+        f0 = -d / 2 - 0.02 * s
+        made.append(tube('strap', [(-0.3 * w, f0, h * 0.78), (-0.25 * w, f0 - 0.028, h * 0.9), (-0.1 * w, f0 - 0.04, h * (0.98 if not open_ else 0.62)), (0.1 * w, f0 - 0.04, h * (0.96 if not open_ else 0.6)), (0.25 * w, f0 - 0.03, h * 0.88), (0.3 * w, f0, h * 0.78)] if not open_ else [(-0.3 * w, f0, h * 0.8), (-0.27 * w, f0 - 0.03, h * 0.74), (-0.12 * w, f0 - 0.035, h * 0.36), (0.12 * w, f0 - 0.035, h * 0.34), (0.27 * w, f0 - 0.03, h * 0.72), (0.3 * w, f0, h * 0.8)], 0.008 * s, black))
         bpy.context.view_layer.update()
         for o in made: o.matrix_world = root @ o.matrix_basis
-    bag(1.96, 3.08, pt, -0.12, 0, True, 0.7); bag(1.5, 3.02, 0, 0.1, 1); bag(1.95, 3.05, 0, -0.08, 0); bag(2.28, 3.98, 0, 0.05, 1)
+    bag(1.96, 3.08, pt, -0.12, 0, True, 0.7, seed=2); bag(1.47, 3.02, 0, 0.1, 1, seed=3); bag(1.95, 3.05, 0, -0.08, 0, seed=4); bag(1.62, 2.42, 0, 0.42, 0, side=True, seed=6); bag(2.28, 3.98, 0, 0.05, 1, seed=5)
 
     # The order sheet
     lx, lz, lw, lh = 1.7, 1.35, 0.76, 1.06
@@ -470,15 +538,24 @@ def build(cast=True):
         if done: tube('strike', [(lx + 0.03, yy - 0.002, zz + 0.02 + j), (lx + 0.35, yy - 0.003, zz + 0.04), (lx + 0.725, yy - 0.002, zz + 0.03 - j)], 0.0042, red)
     # Coat hooks beside it
     box('hook rail', (0.3, 0.02, 0.05), (1.45, D - 0.012, 1.72), wood, 0.004)
-    denim = scanned('denim_fabric', 0.5, tint=(0.35, 0.5, 0.75), val=1.2)
-    def hung(cx, top_, w, h, d, lean=0.0, rows=8):
-        def fn(u, v):
-            a = u * 2 * PI; puff = 0.95 + 0.05 * math.sin(a * 5 + v * 6 + lean * 90) + 0.03 * math.sin(v * 17 + a * 2); sh = min(1, 0.4 + v * 6) ** 0.6 * (0.93 + 0.07 * v)
-            return (cx + lean * v + w / 2 * sh * puff * math.cos(a), D - 0.04 - d / 2 + d / 2 * puff * math.sin(a), top_ - h * v)
-        surf('jacket', 40, rows * 8, fn, denim)
-    hung(1.45, 1.71, 0.34, 0.6, 0.11); hung(1.275, 1.655, 0.1, 0.58, 0.09, 0.02, 7); hung(1.625, 1.655, 0.1, 0.58, 0.09, -0.02, 7)
-    lathe('collar', [(0.085, 0), (0.075, 0.03), (0.09, 0.045), (0.105, 0.0)], (1.45, D - 0.1, 1.69), denim, 28)
-    tube('zip', [(1.45, D - 0.152, 1.68), (1.452, D - 0.156, 1.3), (1.45, D - 0.154, 1.12)], 0.004, steel)
+    shellc = scanned('cotton_jersey', 0.16, tint=(0.8, 0.4, 0.035), bump=0.9, sat=0.3, val=1.15, rough_add=-0.2)
+    dim = material('jacket lining', (0.03, 0.012, 0.012), 0.8)
+    jx, jt = 1.44, 1.73
+    def girth(v): return 0.07 + 0.35 * ease(0, 0.13, v) - 0.11 * ease(0.2, 1, v)
+    def coat(u, v, k=1.0):
+        a = -PI / 2 + (0.05 + 0.055 * ease(0.15, 1, v)) * PI + u * (2 - 0.1 - 0.11 * ease(0.15, 1, v)) * PI; w = girth(v) * k
+        fold = 1 + (0.05 * math.sin(a * 4 + 1) + 0.03 * math.sin(a * 9 + v * 7)) * (0.3 + 0.9 * v)
+        return (jx + 0.035 * v * v + 0.008 * math.sin(v * 8) + w / 2 * fold * math.cos(a), D - 0.05 + 0.036 * k * fold * math.sin(a), jt - 0.62 * v * (1 + 0.05 * math.sin(a * 2 + 0.6)) - 0.05 * abs(math.cos(a)) * ease(0, 0.12, v) * (1 - v))
+    surf('jacket', 90, 60, coat, shellc, thick=0.004); surf('jacket lining', 40, 30, lambda u, v: coat(u, v * 0.96, 0.9), dim)
+    for q in (0.0, 1.0): tube('jacket edge', [Vector(coat(q, i / 10)) + Vector((0, -0.003, 0)) for i in range(1, 11)], 0.005, dim)
+    for sd, ln, bend in ((-1, 0.6, 0.05), (1, 0.63, -0.015)):
+        def arm(u, v):
+            a = u * 2 * PI; r = 0.052 - 0.017 * v + 0.006 * math.sin(v * 34 + a) * ease(0.3, 0.55, v) - (0.008 if v > 0.94 else 0); cx = jx + sd * (0.165 + 0.075 * ease(0, 0.4, v)) + bend * ease(0.45, 1, v) * sd + 0.02 * v
+            return (cx + r * math.cos(a), D - 0.055 - 0.02 * math.sin(v * PI) + r * 0.75 * math.sin(a), jt - 0.1 - ln * v + 0.035 * math.cos(a) * -sd * (1 - v))
+        surf('sleeve', 28, 44, arm, shellc)
+    def hood(u, v):
+        a = PI * (0.02 + 0.96 * u); r = 0.115 * math.sin(PI * (0.16 + 0.84 * v) / 1.12); return (jx + r * math.cos(a) * 1.05, D - 0.03 - 0.075 * math.sin(a) * math.sin(PI * (0.1 + 0.8 * v)), jt + 0.02 - 0.17 * v + 0.012 * math.sin(a * 5))
+    surf('hood', 36, 18, hood, shellc, thick=0.005); tube('hook', [(jx, D - 0.02, 1.76), (jx, D - 0.07, 1.75), (jx, D - 0.08, 1.785)], 0.006, steel)
 
     # --- the living room, wherever it would go ------------------------------------------
     sofa = place('sofa_02', (-2.17, 0.98, 0), PI / 2, 0.9)
@@ -505,24 +582,31 @@ def build(cast=True):
     sack(-2.1, 1.5, 0.37, PI / 2 + 0.2, 17, 0.0, True)
     # On the wall over it: a framed shirt, some family
     def shirt(x, y):
-        c = np.ones(x.shape + (3,)) * (0.05, 0.05, 0.06); X, Y = np.abs(x - 0.5), y
-        k = (X < 0.24) & (Y > 0.12) & (Y < 0.86) | (X < 0.43 - 0.1 * (0.86 - Y)) & (Y > 0.6 + (0.43 - X) * 0.25) & (Y < 0.9 - X * 0.32); k &= ~((X < 0.09) & (Y > 0.8 + X * 0.7))
-        st = np.mod(x * 9 + 0.25, 1) < 0.5; c[k] = (0.82, 0.8, 0.72); c[k & st] = (0.02, 0.3, 0.13)
-        one, nil = (np.abs(x - 0.4) < 0.025) & (np.abs(y - 0.45) < 0.13), (np.abs(np.hypot((x - 0.57) * 1.6, y - 0.45) - 0.11) < 0.026); c[k & (one | nil)] = (0.75, 0.03, 0.03)
+        c = np.ones(x.shape + (3,)) * (0.1, 0.12, 0.1) * (0.8 + 0.4 * cloud(x, y, 71, 6, 4))[..., None]; x_ = x + 0.006 * np.sin(y * 13); X, Y = np.abs(x_ - 0.5), y
+        k = (X < 0.24) & (Y > 0.13) & (Y < 0.86) | (X < 0.42 - 0.1 * (0.86 - Y)) & (Y > 0.6 + (0.43 - X) * 0.25) & (Y < 0.9 - X * 0.32); k &= ~((X < 0.09) & (Y > 0.79 + X * 0.8))
+        body = np.ones_like(x) * ease(0.24, 0.2, X * (Y < 0.62)); fold = 0.52 + 0.75 * cloud(x * 1.6 + 0.12 * y, y * 0.45, 73, 5, 4)
+        st = ease(0.2, 0.26, np.abs(np.mod(x_ * 9 + 0.25, 1) - 0.5)); cl = np.array((0.6, 0.55, 0.42)) * (1 - st)[..., None] + np.array((0.035, 0.2, 0.09)) * st[..., None]
+        one, nil = (np.abs(x_ - 0.4) < 0.028) & (np.abs(y - 0.45) < 0.13), (np.abs(np.hypot((x_ - 0.57) * 1.6, y - 0.45) - 0.105) < 0.032); cl[one | nil] = (0.5, 0.035, 0.03)
+        c[k] = (cl * (fold * (0.7 + 0.3 * body))[..., None])[k]; e = np.minimum(np.minimum(x, 1 - x) * 0.62, np.minimum(y, 1 - y) * 0.7); c[e < 0.05] = (0.6, 0.54, 0.4); c[(e > 0.05) & (e < 0.055)] = (0.2, 0.17, 0.12)
         return [c[..., i] for i in range(3)]
-    def on_left(y, z, w, h, m, col):
-        f = material('left frame', col, 0.35, 0.3); surf('picture', 1, 1, lambda u, v: (-2.583, y + (0.5 - u) * -w, z + v * h), m)
-        for q in (-w / 2, w / 2): box('frame', (0.026, 0.022, h + 0.022), (-2.587, y + q, z - 0.011), f, 0.004)
-        for q in (0, h): box('frame', (0.026, w + 0.022, 0.022), (-2.587, y, z + q - 0.011), f, 0.004)
-    on_left(1.2, 1.36, 0.62, 0.7, art('shirt', 420, 470, shirt, 0.3, Coat_Weight=0.5), (0.03, 0.02, 0.015))
+    def on_left(y, z, w, h, m, col, lean=0.0):
+        f, c, s_ = material('left frame', col, 0.35, 0.3), math.cos(lean), math.sin(lean); at = lambda a, b, x=-2.587: (x, y + a * c - b * s_, z + h / 2 + a * s_ + b * c)
+        surf('picture', 1, 1, lambda u, v: at((0.5 - u) * -w, (v - 0.5) * h, -2.578), m)
+        for q in (-w / 2, w / 2): o = box('frame', (0.03, 0.022, h + 0.022), at(q, -h / 2 - 0.011), f, 0.004, (lean, 0, 0))
+        for q in (-h / 2, h / 2): box('frame', (0.03, w + 0.022, 0.022), at(0, q - 0.011), f, 0.004, (lean, 0, 0))
+    on_left(1.2, 1.36, 0.62, 0.7, art('shirt', 620, 700, shirt, 0.35, bump=0.003, Coat_Weight=1.0), (0.03, 0.02, 0.015), 0.022)
     def people_(k):
         def d(x, y):
-            c = np.ones(x.shape + (3,)) * ((0.35, 0.42, 0.45), (0.5, 0.36, 0.2), (0.2, 0.35, 0.25))[k]; r = np.random.default_rng(k + 3)
+            old_ = np.array(((0.4, 0.3, 0.19), (0.42, 0.26, 0.13), (0.3, 0.31, 0.22))[k]); g = 0.55 + 0.5 * cloud(x, y, 81 + k, 3, 5) + 0.25 * y; c = old_ * g[..., None]; r = np.random.default_rng(k + 3)
+            g2 = ease(0.36, 0.24, y + 0.05 * cloud(x, y, 85, 4, 3))[..., None]; c = c * (1 - 0.45 * g2)
             for i in range(2 + k):
-                cx, cy = (i + 0.8) / (2.6 + k), r.uniform(0.5, 0.66); c[(np.abs(x - cx) < 0.13) & (y < cy - 0.05)] = r.uniform(0.05, 0.7, 3); c[np.hypot(x - cx, (y - cy) * 1.2) < 0.1] = (0.05, 0.03, 0.02); c[np.hypot(x - cx, (y - cy + 0.03) * 1.1) < 0.075] = (0.45, 0.24, 0.13)
+                cx, cy, big_ = (i + 0.85) / (2.7 + k), r.uniform(0.5, 0.64), r.uniform(0.85, 1.1) / (1 + 0.16 * k); lx, ly = (x - cx) / big_, (y - cy) / big_
+                sho = ease(0.16, 0.11, np.abs(lx) - 0.05 * ease(-0.12, -0.3, ly)) * ease(-0.08, -0.13, ly + 2.2 * lx * lx); hair = ease(0.1, 0.07, np.hypot(lx, (ly - 0.015) * 0.9)); face = ease(0.07, 0.045, np.hypot(lx * 1.15, (ly + 0.02) * 0.85))
+                for m, col in ((sho, old_ * r.uniform(0.25, 1.5) * (1, r.uniform(0.75, 1.05), r.uniform(0.7, 1.2))), (hair, old_ * 0.12), (face, old_ * 0.95)): c = c * (1 - m[..., None]) + col * m[..., None] * (0.8 + 0.3 * cloud(x, y, 90 + i, 9, 3))[..., None]
+            c *= (1 - 0.75 * np.clip(np.hypot(x - 0.5, y - 0.5) - 0.3, 0, 1) * 1.6)[..., None]; e = np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y)); c[e < 0.075] = (0.56, 0.5, 0.37)
             return [c[..., i] for i in range(3)]
-        return art('family', 200, 200, d, 0.3)
-    for k, (y, z, w, h) in enumerate(((1.76, 1.72, 0.24, 0.3), (1.78, 1.34, 0.28, 0.24), (0.68, 1.5, 0.26, 0.34))): on_left(y, z, w, h, people_(k), ((0.6, 0.4, 0.12), (0.7, 0.66, 0.55), (0.25, 0.1, 0.04))[k])
+        return art('family', 300, 300, d, 0.35, Coat_Weight=0.8)
+    for k, (y, z, w, h, a) in enumerate(((1.76, 1.72, 0.24, 0.3, -0.045), (1.78, 1.34, 0.28, 0.24, 0.05), (0.68, 1.5, 0.26, 0.34, 0.035))): on_left(y, z, w, h, people_(k), ((0.6, 0.4, 0.12), (0.7, 0.66, 0.55), (0.25, 0.1, 0.04))[k], a)
     # Metal shelves behind
     place('steel_frame_shelves_02', (-2.33, 2.16, 0), PI / 2, 1.0)
     def shelf_item(dx, dy, zt, fn): fn(-2.3 + dx, 2.16 + dy, rest(-2.3 + dx, 2.16 + dy, zt) + 0.002)
@@ -543,9 +627,16 @@ def build(cast=True):
         surf('puddle', 48, 2, lambda u, v: (v * r * (1 + 0.28 * math.sin(u * 6.283 * 2 + s) + 0.14 * math.sin(u * 6.283 * 5 + s)) * math.cos(u * 6.283), v * 0.6 * r * (1 + 0.28 * math.sin(u * 6.283 * 2 + s) + 0.14 * math.sin(u * 6.283 * 5 + s)) * math.sin(u * 6.283), 0.0015 * (1 - v ** 6)), puddle, (x, y, 0.0006))
 
     # Fridge on the right, covered
-    fr = material('fridge', (0.62, 0.72, 0.6), 0.25, Coat_Weight=0.5); fx, fy = 2.29, 1.95
-    box('fridge', (0.62, 0.62, 1.5), (fx, fy, 0.03), fr, 0.05)
-    for zz, h in ((0.1, 0.94), (1.06, 0.45)): box('fridge door', (0.045, 0.6, h), (fx - 0.325, fy, zz), fr, 0.03); tube('fridge handle', [(fx - 0.35, fy - 0.24, zz + h * 0.3), (fx - 0.385, fy - 0.24, zz + h * 0.35), (fx - 0.385, fy - 0.24, zz + h * 0.65), (fx - 0.35, fy - 0.24, zz + h * 0.7)], 0.009, steel)
+    fr = scanned('beige_wall_001', 1.4, tint=(0.62, 0.58, 0.42), sat=0.5, val=1.1, bump=0.25, rough_add=-0.3); fx, fy = 2.29, 1.95; rubber = material('gasket', (0.025, 0.023, 0.02), 0.7)
+    box('fridge', (0.62, 0.62, 1.5), (fx, fy, 0.03), fr, 0.02); box('fridge foot', (0.56, 0.56, 0.03), (fx, fy, 0), rubber, 0.0)
+    for zz, h in ((0.1, 0.94), (1.06, 0.45)):
+        box('gasket', (0.02, 0.585, h - 0.015), (fx - 0.314, fy, zz + 0.007), rubber, 0.002); box('fridge door', (0.045, 0.61, h), (fx - 0.343, fy, zz), fr, 0.014)
+        tube('fridge handle', [(fx - 0.36, fy - 0.24, zz + h * 0.3), (fx - 0.4, fy - 0.24, zz + h * 0.35), (fx - 0.4, fy - 0.24, zz + h * 0.65), (fx - 0.36, fy - 0.24, zz + h * 0.7)], 0.009, steel)
+    box('badge', (0.006, 0.15, 0.03), (fx - 0.367, fy + 0.1, 1.42), steel, 0.003)
+    def foot(x, y):
+        k = cloud(x * 1.5, y, 44, 5, 5); return [0.17 * (0.6 + 0.8 * k), 0.06 * (0.6 + 0.8 * k), 0.018 * np.ones_like(x), np.clip(ease(0.75, 0.0, y + 0.9 * (k - 0.5)) * 0.9 + 0.5 * ease(0.08, 0.0, np.minimum(x, 1 - x)) * ease(0.35, 0.7, k), 0, 0.92)]
+    rust = art('rust', 300, 240, foot, 0.85, alpha=True)
+    surf('rust', 1, 1, lambda u, v: (fx - 0.29 + u * 0.58, fy - 0.3112, 0.045 + v * 0.42), rust); surf('rust', 1, 1, lambda u, v: (fx - 0.3665, fy + 0.29 - u * 0.58, 0.112 + v * 0.3), rust)
     def drawing(k):
         def d(x, y):
             c = np.ones(x.shape + (3,)) * (0.85, 0.82, 0.74); r = np.random.default_rng(k); cols = ((0.75, 0.05, 0.05), (0.03, 0.2, 0.55), (0.05, 0.35, 0.1), (0.95, 0.55, 0.05), (0.6, 0.05, 0.35))
@@ -562,14 +653,15 @@ def build(cast=True):
     for k, (x, zz, w, h, a) in enumerate(((2.16, 1.12, 0.17, 0.22, 0.06), (2.4, 1.08, 0.2, 0.25, -0.05), (2.15, 0.84, 0.11, 0.15, -0.1), (2.31, 0.8, 0.13, 0.17, 0.04), (2.46, 0.82, 0.1, 0.13, 0.12))):
         surf('drawing', 4, 4, lambda u, v: ((u - 0.5) * w, -0.012 * (1 - v) ** 3, v * h), drawing(k), (x, fy - 0.312, zz), (0, a, 0)); lathe('magnet', [(0, 0), (0.011, 0), (0.01, 0.007), (0, 0.008)], (x, fy - 0.311, zz + h - 0.012), (red, line, tape, ink, line)[k], 16).rotation_euler = (PI / 2, 0, 0)
     for k, (y, zz) in enumerate(((1.8, 1.15), (2.06, 1.2), (1.8, 0.62), (2.02, 0.7))):
-        surf('drawing', 1, 1, lambda u, v: (0, (0.5 - u) * 0.14, v * 0.18), drawing(k + 5), (fx - 0.351, y, zz), (0.05 * k, 0, 0))
+        surf('drawing', 1, 1, lambda u, v: (0, (0.5 - u) * 0.14, v * 0.18), drawing(k + 5), (fx - 0.367, y, zz), (0.05 * k, 0, 0))
     place('boombox', (2.24, 1.9, 1.53), -0.42, 0.78)
     for i in range(3): tray(2.42, 2.12, 1.53 + i * 0.047, 0.3, 1)
 
     # A garden chair with trays waiting on it, another bag
     place('plastic_monobloc_chair_01', (1.72, 0.98, 0), -0.55, 0.95)
     for i in range(5): tray(1.71 + Q.uniform(-0.01, 0.01), 0.95 + Q.uniform(-0.01, 0.01), 0.425 + i * 0.0475, -0.5 + Q.uniform(-0.08, 0.08), 1)
-    bag(2.12, 0.55, 0, 0.25, 0)
+    bag(2.06, 0.6, 0, -0.28, 0, True, 1.0, seed=8)
+    for i in range(5): tray(2.06 + 0.006 * (i % 2), 0.6, 0.075 + i * 0.0475, -0.28 + 0.03 * (i % 3), 1)
     place('plastic_broom', (2.42, 1.42, 0), PI, 1.0, tilt=(0.1, 0.0))
 
     # --- hung up for the season -----------------------------------------------------------
@@ -622,52 +714,66 @@ def build(cast=True):
     for i in range(170):
         t = i / 170; a = i * 2.4; r = 0.012 + 0.006 * math.sin(i); again(Q.choice(pods), (1.98 + r * math.cos(a), 0.27 + r * math.sin(a), 2.62 - 1.02 * t), (0, -Q.uniform(0.2, 0.6), a), Q.uniform(0.85, 1.2))
     tube('ristra cord', [(1.98, 0.27, 1.62), (1.98, 0.27, H)], 0.003, twine)
-    bulb = material('garlic', (0.78, 0.7, 0.58), 0.5)
-    for i in range(13):
-        a = i * 2.2; lathe('garlic', [(0, 0), (0.018, 0.002), (0.029, 0.014), (0.027, 0.028), (0.011, 0.044), (0.005, 0.07), (0, 0.075)], (1.8 + 0.02 * math.cos(a), 0.3 + 0.02 * math.sin(a), 2.5 - i * 0.045), bulb, 18).rotation_euler = (0.7 * math.sin(a), 0.7 * math.cos(a), 0)
-    tube('garlic cord', [(1.8, 0.3, 1.95), (1.8, 0.3, 2.6), (1.8, 0.29, H)], 0.004, twine)
+    bulb, husky = material('garlic', (0.5, 0.42, 0.31), 0.85, Subsurface_Weight=0.15), material('garlic stalk', (0.36, 0.27, 0.14), 0.9)
+    for i in range(24):  # plaited, two or three to a knot
+        a, zz = i * 2.4 + 0.3 * math.sin(i), 2.5 - i * 0.0235; k = Q.uniform(0.82, 1.12); hx, hy = 1.8 + 0.027 * math.cos(a), 0.3 + 0.027 * math.sin(a)
+        def clove(u, v):
+            t = u * 6.283; q = 0.0225 * math.sin(PI * min(1, v * 1.12 + 0.02)) ** 0.7 * (1 + 0.1 * math.cos(6 * t) * (1 - v)) if v < 0.72 else 0.0225 * (0.55 - 1.55 * (v - 0.72)); q = max(q, 0.0022); return (q * math.cos(t), q * math.sin(t), 0.055 * v)
+        o = surf('garlic', 24, 16, clove, bulb, (hx, hy, zz)); o.rotation_euler = (Q.uniform(0.7, 1.2) * math.sin(a), -Q.uniform(0.7, 1.2) * math.cos(a), Q.random()); o.scale = (k,) * 3
+        if i % 2: tube('stalk', [(hx, hy, zz + 0.03), (1.8, 0.3, zz + 0.05), (1.8 - 0.012 * math.cos(a), 0.3, zz + 0.1)], 0.004, husky)
+    for q in range(3): tube('garlic plait', [(1.8 + 0.009 * math.sin(i * 1.1 + q * 2.09), 0.3 + 0.008 * math.cos(i * 1.1 + q * 2.09), 1.95 + i * 0.03) for i in range(24)], 0.0055, husky)
+    for q in range(7): tube('garlic tuft', [(1.8, 0.3, 2.62), (1.8 + 0.012 * math.cos(q), 0.3 + 0.01 * math.sin(q), 2.67), (1.8 + 0.045 * math.cos(q * 0.9), 0.3 + 0.03 * math.sin(q * 0.9), 2.72 + 0.01 * (q % 3))], 0.0028, husky)
+    tube('garlic cord', [(1.8, 0.3, 2.6), (1.8, 0.29, H)], 0.003, twine)
 
     # --- steam, and the glass it has settled on ---------------------------------------------
     def vapour(name, px, py, draw, tone=(0.95, 0.98, 0.95)):
         """Lit from both sides, casts next to no shadow, and hides nothing."""
         def rgba(x, y): return [*tone, np.clip(draw(x, y), 0, 1)]
         return art('pane ' + name, px, py, rgba, 1.0, alpha=True, through=0.5)
-    def plume(seed):
+    def plume(seed, thick):
         def d(x, y):
-            s = x - 0.5 + 0.17 * (cloud(x * 0.3 + 0.2, y, seed, 3, 2) - 0.5) * 2 * y; w = 0.12 + 0.3 * y
-            return 0.95 * np.exp(-(s / w) ** 2 * 2.2) * ease(0, 0.07, y) * ease(1, 0.3, y) * ease(0.2, 0.74, cloud(x + 0.35 * y, y * 1.2, seed + 7, 3, 4)) * ease(0, 0.12, x) * ease(1, 0.88, x)
-        return vapour(f'steam {seed}', 240, 420, d)
-    plumes = [plume(s) for s in (3, 23, 43)]
-    def steam(x, y, z, w, h, k):
-        o = surf('steam', 1, 1, lambda u, v: ((u - 0.5) * w, 0, v * h), plumes[k], (x, y, z)); o.lightgroup = group('night')
+            s = (x - 0.5) * 1.5 + 0.24 * (cloud(x * 0.3 + 0.2, y * 1.3, seed, 3, 3) - 0.5) * 2 * y; w = 0.08 + 0.5 * y
+            return thick * np.exp(-(s / w) ** 2 * 2.6) * ease(0, 0.05, y) * ease(1, 0.25, y) * ease(0.24, 0.72, cloud(x * 1.2 + 0.5 * y, y * 1.1, seed + 7, 3, 5)) * ease(0, 0.3, x) * ease(1, 0.7, x)
+        return vapour(f'steam {seed}', 300, 420, d)
     outside()
-    for x, y, zz, w, h, k in ((-2.1, 4.0, 1.36, 0.6, 1.1, 0), (-1.7, 3.98, 1.36, 0.62, 1.2, 1), (-1.92, 3.9, 1.5, 0.9, 1.25, 2), (-0.43, 3.88, 1.25, 0.6, 1.2, 2), (-0.12, 3.86, 1.29, 0.66, 1.3, 0), (-0.3, 3.8, 1.5, 1.1, 1.3, 1)): steam(x, y, zz, w, h, k)
+    for i, (x, y, zz, w, h, drift, thick) in enumerate(((-2.17, 4.02, 1.37, 0.8, 1.05, 0.16, 0.6), (-1.8, 3.92, 1.37, 0.7, 0.72, 0.1, 0.5), (-1.98, 3.75, 1.42, 1.3, 1.3, 0.3, 0.42), (-0.43, 3.9, 1.26, 0.85, 1.25, 0.34, 0.62), (-0.12, 3.8, 1.3, 0.7, 0.8, 0.2, 0.55), (-0.3, 3.6, 1.4, 1.5, 1.4, 0.45, 0.42))):
+        surf('steam', 4, 14, lambda u, v: ((u - 0.5) * w * (1 if i % 2 else -1) + drift * v ** 1.4, 0, v * h), plume(3 + 11 * i, thick), (x, y, zz)).lightgroup = group('night')
+    def haze(seed, much):
+        def d(x, y): return much * ease(0, 0.3, x) * ease(1, 0.7, x) * ease(0, 0.45, y) * ease(1, 0.7, y) * (0.35 + 1.2 * ease(0.25, 0.75, cloud(x * 2.2, y * 0.9, seed, 3, 5)))
+        return vapour(f'haze {seed}', 640, 160, d)
+    for x, y, zz, w, h, seed, much in ((-0.5, 3.0, 1.95, 3.6, 0.85, 63, 0.24), (-0.75, 1.6, 1.8, 3.2, 0.8, 67, 0.16)):
+        surf('haze', 1, 1, lambda u, v: ((u - 0.5) * w, 0, v * h), haze(seed, much), (x, y, zz)).lightgroup = group('night')
     def fogged(x, y):
-        X, Z = x * 5.2 - 2.6, y * 2.9
-        e = np.maximum(ease(1.15, 2.3, np.abs(X)), np.maximum(ease(1.95, 2.75, Z), ease(0.8, 0.2, Z) * 0.3)); n1 = cloud(x * 1.8, y, 31, 4, 5)
-        a = 0.02 + 0.34 * e ** 1.5 * (0.55 + 0.9 * n1)
-        near = np.exp(-(np.maximum(np.hypot(X - 0.9, (Z - 1.56) * 0.92) - 0.3, 0) / 0.2) ** 2); a = np.maximum(a, 0.27 * near * (0.6 + 0.8 * n1))
-        rng = np.random.default_rng(5)  # runs of water
-        for _ in range(60):
-            rx, zt, ln, rw = rng.uniform(-2.25, 2.25), rng.uniform(0.9, 2.7), rng.uniform(0.25, 1.5), rng.uniform(0.003, 0.006)
-            path = rx + 0.005 * np.sin(Z * 7 + rx * 40) + 0.002 * np.sin(Z * 31 + rx); on = ease(zt, zt - 0.05, Z) * ease(zt - ln, zt - ln + 0.02, Z); d = np.abs(X - path)
-            a = a * (1 - 0.5 * on * (d < rw)) + 0.02 * on * ((d >= rw) & (d < rw * 1.7)); bead = np.hypot(X - path, (Z - zt + ln) * 0.7) < rw * 1.6; a[bead] += 0.06
+        X, Z = x * 5.2 - 2.6, y * 2.9; n1 = cloud(x * 1.8, y, 31, 4, 5)
+        side, over = ease(1.55, 2.3, np.abs(X) + 0.18 * (n1 - 0.5)), ease(2.15, 2.72, Z + 0.14 * (n1 - 0.5)); e = np.maximum(np.maximum(side, over), 0.6 * ease(0.55, 0.28, Z))
+        a = (0.085 + 0.05 * n1) * (1 - e) + e * (0.5 + 0.36 * n1)
+        px, pz = X - 0.9, (Z - 1.56) * 0.92; r, t = np.hypot(px, pz), np.arctan2(pz, px); R = 0.33 + 0.02 * np.sin(3 * t + 1) + 0.012 * np.sin(7 * t)
+        a = np.maximum(a, 0.27 * ease(0.62, 0.34, r) * (0.7 + 0.6 * n1))
+        rng = np.random.default_rng(5)  # runs of water, where it is thick enough to run
+        def run(rx, zt, ln, rw, much):
+            nonlocal a
+            path = rx + 0.011 * np.sin(Z * 5 + rx * 40) + 0.005 * np.sin(Z * 17 + rx); on = ease(zt, zt - 0.05, Z) * ease(zt - ln, zt - ln + 0.02, Z); d_ = np.abs(X - path)
+            a = a * (1 - much * on * ease(rw, rw * 0.6, d_)) + 0.07 * on * ease(rw * 0.8, rw, d_) * ease(rw * 1.7, rw, d_); bead = np.hypot(X - path, (Z - zt + ln) * 0.6); a = a + 0.22 * ease(rw * 1.6, rw * 0.8, bead)
+        for i in range(20):
+            rx = rng.uniform(1.62, 2.22) * (-1 if i % 2 else 1); run(rx, rng.uniform(1.0, 2.7), rng.uniform(0.3, 1.4), rng.uniform(0.006, 0.012), 0.75)
         # Wiped with a sleeve, twice round
-        px, pz = X - 0.9, (Z - 1.56) * 0.92; r, t = np.hypot(px, pz), np.arctan2(pz, px); R = 0.31 + 0.02 * np.sin(3 * t + 1) + 0.012 * np.sin(7 * t)
-        clear = ease(R + 0.018, R - 0.03, r); a = a * (1 - clear * (0.97 - 0.12 * (np.sin(r * 110 + 2.2 * np.sin(t)) > 0.75)))
-        a += 0.16 * np.exp(-((r - R - 0.012) / 0.014) ** 2) * (0.55 + 0.45 * np.sin(t * 2 + 4))
+        clear = ease(R + 0.012, R - 0.02, r); a = a * (1 - clear * (1.0 - 0.05 * (np.sin(r * 110 + 2.2 * np.sin(t)) > 0.8)))
+        a += 0.4 * np.exp(-((r - R - 0.02) / 0.022) ** 2) * (0.62 + 0.38 * np.sin(t * 2 + 4)) * (0.6 + 0.8 * cloud(x * 6, y * 6, 35, 5, 3))
+        for rx, ln, rw in ((0.72, 0.62, 0.009), (0.84, 0.95, 0.011), (0.93, 0.4, 0.008), (1.05, 0.75, 0.01)): run(rx, 1.56 - math.sqrt(0.36 ** 2 - (rx - 0.9) ** 2) / 0.92 + 0.02, ln, rw, 0.9)
         return a
-    o = surf('fogged glass', 1, 1, lambda u, v: (u * 5.2 - 2.6, 0.03, v * 2.9), vapour('fog', 2080, 1160, fogged, (0.6, 0.66, 0.66))); o.lightgroup = group('night')
+    o = surf('fogged glass', 1, 1, lambda u, v: (u * 5.2 - 2.6, 0.03, v * 2.9), vapour('fog', 2080, 1160, fogged, (0.9, 0.96, 0.9))); o.lightgroup = group('night')
 
     # --- light ----------------------------------------------------------------------------
-    green, tx, ty, tz = (0.62, 1.0, 0.5), -0.62, 2.18, 2.22
-    box('batten', (1.6, 0.075, 0.05), (tx, ty, tz + 0.035), hob, 0.008)
-    for s in (-1, 1):
+    green, tx, ty, tz = (0.5, 1.0, 0.42), -0.62, 2.18, 2.03
+    case = scanned('beige_wall_001', 0.6, tint=(0.5, 0.48, 0.36), sat=0.4, bump=0.3, rough_add=-0.2)
+    box('batten', (1.6, 0.075, 0.05), (tx, ty, tz + 0.035), case, 0.008)
+    for s in (-1, 1):  # folded tin either side, so it all goes down on the work
+        surf('reflector', 1, 1, lambda u, v: (tx + (u - 0.5) * 1.6, ty + s * (0.036 + 0.098 * v), tz + 0.052 - 0.047 * v), case, thick=0.002, smooth=False)
         box('batten end', (0.03, 0.13, 0.05), (tx + s * 0.77, ty, tz - 0.012), white, 0.006); tube('chain', [(tx + s * 0.6, ty, tz + 0.08), (tx + s * 0.6, ty, H)], 0.0025, steel)
     tube('flex', [(tx + 0.7, ty, tz + 0.08), (tx + 0.9, ty + 0.1, 2.5), (tx + 0.75, ty + 0.3, 2.75), (tx + 0.8, ty + 0.4, H)], 0.004, pale_lead)
     lit = glow('fluorescent', green, 4.5)
     for dy in (-0.045, 0.045):
         o = lathe('fluorescent', [(0.013, -0.74), (0.013, 0.74)], (tx, ty + dy, tz), lit, 20); o.rotation_euler = (0, PI / 2, 0); o.lightgroup = group('tube'); o.visible_shadow = False
-    lamp('tube', (tx, ty, tz - 0.035), 36, green, 0.09).visible_camera = False  # what the bare tubes throw sideways
-    lamp('tube', (tx, ty, tz - 0.03), 105, green, kind='AREA', size=(1.45, 0.1)).visible_camera = False
+    lamp('tube', (tx, ty, tz - 0.05), 10, green, 0.04).visible_camera = False  # what the bare tubes throw sideways
+    o = lamp('tube', (tx, ty, tz - 0.03), 90, green, kind='AREA', size=(1.45, 0.1), rot=(0.3, 0, 0)); o.visible_camera = False; o.data.spread = 2.55
     camera(**CAMERA)

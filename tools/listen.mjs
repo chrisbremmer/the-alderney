@@ -1,12 +1,16 @@
 // Render the sound of a few moments, measure it and draw it:
 //   node tools/listen.mjs [scene ...]     (no names: every scene; a few at a time is quicker)
 //   node tools/listen.mjs --live          how soon each sound is ready in a real page
+//   node tools/listen.mjs --sounds [name ...]   single sounds by the names a story uses, dry, such as knock or 'piano 1-2'
+//   node tools/listen.mjs --story FLAT CLOCK SECONDS [LEAN] [RATE]   a stretch of private/play.json as the game would play it
 // Each scene leaves shots/tmp/sound-<scene>.wav and .png. In the picture, low
 // notes are at the bottom, time runs to the right, and the strip below is level.
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
-import { Filter } from '../src/audio/dsp.js';
+import { Filter, finish } from '../src/audio/dsp.js';
+import { EVENTS, making, partsOf } from '../src/audio/events.js';
+import { PLAYERS, playScore } from '../src/audio/score.js';
 import { withPage } from './browser.mjs';
 
 const root = path.resolve(import.meta.dirname, '..'), out = path.join(root, 'shots/tmp');
@@ -14,7 +18,9 @@ const root = path.resolve(import.meta.dirname, '..'), out = path.join(root, 'sho
 // Runs in the page: plays a scene through the real createSound() on an offline clock.
 const PAGE = `
 import { createSound } from './src/audio/index.js';
+import { hearing } from './src/audio/story.js';
 import { createSim } from './src/engine/sim.js';
+import { stepsAt } from './src/engine/actor.js';
 import { BLACKOUT, at } from './src/engine/clock.js';
 import { STREET, rateAt } from './src/game/pace.js';
 const TUNE = 'E5 1.5,D5 .5,B4 1,G4 1,A4 1.5,B4 .5,D5 2,E5 1,G5 2,F#5 .5,E5 .5,B4 3,- 1,C5 1.5,B4 .5,A4 1,E4 1,G4 1.5,A4 .5,B4 2,D5 1,C5 1,A4 1,F#4 1,G4 4'.split(',').map((n) => ({ note: n.split(' ')[0], beats: +n.split(' ')[1] }));
@@ -83,6 +89,13 @@ window.live = async (seconds) => {
   return { ready, waiting: sound.waiting, frames: spent.length, typicalMs: +spent[spent.length >> 1].toFixed(1), worstMs: +spent.at(-1).toFixed(1), over8ms: spent.filter((x) => x > 8).length };
 };
 window.names = Object.keys(SCENES);
+window.sketch = (name, pcm, sr) => { const x = Float32Array.from(new Int16Array(Uint8Array.from(atob(pcm), (c) => c.charCodeAt(0)).buffer), (v) => v / 32768); return draw(name, x, x, sr); };
+// A stretch of the real story, with nothing added to it
+window.stage = (story, name, clock, s, focus, k, rate) => {
+  for (const x of story.sounds) x.sec = at(x.t);
+  const play = createSim(story), rooms = hearing(story, play, mains), from = at(clock);
+  SCENES[name] = { s, at: (u) => { const t = from + u * rate; return { t, focus, k, ...rooms(t), people: play.everyone(t).map((p) => (p.moving ? { ...p, steps: (dt) => stepsAt(play, p.who, t + dt) } : p)), lines: play.speaking(t), violins: null }; } };
+};
 window.render = async (name, sr = 48000) => {
   const sc = SCENES[name], ctx = new OfflineAudioContext(2, sc.s * sr, sr), sound = createSound({ context: ctx, budget: 1e9 }), step = 1 / 60, went = performance.now();
   let spent = 0, worst = 0, frames = 0, was = null; const todo = [...(sc.cue ?? [])];
@@ -90,7 +103,7 @@ window.render = async (name, sr = 48000) => {
   const frame = (u) => {
     const s = sc.at(u), rate = sc.frames ? (s.t - (was?.t ?? s.t)) / step : (sc.at(u + 0.02).t - s.t) / 0.02, a = performance.now();
     while (todo.length && todo[0][0] <= u) sound.cue(todo.shift()[1]);
-    sound.update({ rate, focus: null, k: 0, melody: TUNE, violins: [], events: sc.events ?? [], ...s, rooms: rooms.map((r) => (r.id === s.focus && sc.hum ? { ...r, hum: sc.hum } : r)), people: sim.everyone(Math.max(0, s.t)), power: mains(s.t), lines: sim.speaking(s.t) });
+    sound.update({ rate, focus: null, k: 0, melody: TUNE, violins: [], events: sc.events ?? [], rooms: rooms.map((r) => (r.id === s.focus && sc.hum ? { ...r, hum: sc.hum } : r)), people: sim.everyone(Math.max(0, s.t)), power: mains(s.t), lines: sim.speaking(s.t), ...s });
     const d = performance.now() - a; if (u > 0.1) { spent += d; worst = Math.max(worst, d); frames++; } was = s;
   };
   frame(0);
@@ -229,10 +242,11 @@ function alike(x, y) {
 }
 
 // Renders scenes and returns what was measured, with the left channel for closer study.
-export async function listen(names) {
+export async function listen(names, stages = []) {
   const code = await bundle();
   return withPage(async (page, errors) => {
     await open(page, code);
+    for (const stage of stages) await page.evaluate((a) => window.stage(...a), stage);
     const done = [];
     for (const name of names?.length ? names : await page.evaluate(() => window.names)) {
       const r = await page.evaluate((n) => window.render(n), name), pcm = Buffer.from(r.pcm, 'base64'), all = new Int16Array(pcm.buffer, pcm.byteOffset, pcm.length / 2);
@@ -257,11 +271,44 @@ async function open(page, code) {
   await page.waitForFunction(() => window.ready);
 }
 
-if (import.meta.filename === process.argv[1] && process.argv[2] === '--live') {
+// One sound on its own, with what a foley artist would ask of it: how fast it arrives, how long it
+// takes to fall 20 and 40 dB, where its weight lies, and how much of it is low, middle and high.
+export function measure(x, sr) {
+  const w = Math.max(1, Math.round(sr * 0.003)), env = [];
+  for (let i = 0; i + w <= x.length; i += w) env.push(rms(x, i, i + w));
+  const top = Math.max(...env), at = env.indexOf(top), start = env.findIndex((v) => v > top * 0.1), after = (d) => { let i = env.length - 1; while (i > at && env[i] < top * d) i--; return (i - at) * 0.003; };
+  const band = (lo, hi) => { const f = [new Filter(sr, lo), new Filter(sr, lo)], g = [new Filter(sr, hi), new Filter(sr, hi)]; return rms(x.map((v) => g[1].low(g[0].low(f[1].high(f[0].high(v)))))); };
+  const parts = [[25, 200], [200, 800], [800, 2500], [2500, 9000]].map(([a, b]) => band(a, b) ** 2), all = parts.reduce((a, b) => a + b, 0);
+  return { seconds: x.length / sr, peak: x.reduce((m, v) => Math.max(m, Math.abs(v)), 0), attack: (at - start) * 0.003, fall20: after(0.1), fall40: after(0.01), bands: parts.map((v) => v / all), crest: x.reduce((m, v) => Math.max(m, Math.abs(v)), 0) / rms(x) };
+}
+export function alone(name, melody, nth = 0) {
+  const part = partsOf(name)?.[0], sr = part?.score ? PLAYERS[part.score.name].rate : EVENTS[part?.name]?.rate ?? 48000;
+  if (!part || part.from) throw new Error(`Nothing is called "${name}"`);
+  return { sr, x: finish(part.score ? playScore(part.score, melody, nth, false)(sr) : making({ name: part.name, nth })(sr)) };
+}
+async function sketches(names) {
+  const file = path.join(root, 'private/play.json'), melody = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).melody : [], code = await bundle(), jobs = [];
+  fs.mkdirSync(out, { recursive: true });
+  for (const name of names.length ? names : Object.keys(EVENTS)) {
+    const went = performance.now(), { x, sr } = alone(name, melody), ms = performance.now() - went, m = measure(x, sr), pcm = Int16Array.from({ length: x.length * 2 }, (_, i) => Math.round(x[i >> 1] * 32767)), file = `one-${name.replace(/\W+/g, '-').slice(0, 40)}`;
+    fs.writeFileSync(path.join(out, `${file}.wav`), wav(Buffer.from(pcm.buffer), sr));
+    jobs.push([file, Buffer.from(Int16Array.from(x, (v) => Math.round(v * 32767)).buffer).toString('base64'), sr]);
+    console.log(name.slice(0, 24).padEnd(24), `${m.seconds.toFixed(2)} s`, ` peak ${dbOf(m.peak)}`, ` attack ${(m.attack * 1000).toFixed(0)} ms`, ` -20 dB in ${m.fall20.toFixed(2)} s, -40 in ${m.fall40.toFixed(2)}`, ` low/mid/upper/high ${m.bands.map((v) => Math.round(v * 100)).join('/')}`, ` crest ${dbOf(m.crest)}`, ` clicks ${clicks(x, sr).join(' ') || 'none'}`, ` made in ${ms.toFixed(0)} ms`);
+  }
+  if (process.env.PLAIN) return; // measured only, no pictures
+  await withPage(async (page) => {
+    await open(page, code);
+    for (const [file, pcm, sr] of jobs) fs.writeFileSync(path.join(out, `${file}.png`), Buffer.from(await page.evaluate((a) => window.sketch(...a), [file, pcm, sr]), 'base64'));
+  }, { deadline: 95000 });
+}
+
+if (import.meta.filename === process.argv[1] && process.argv[2] === '--sounds') await sketches(process.argv.slice(3));
+else if (import.meta.filename === process.argv[1] && process.argv[2] === '--live') {
   const code = await bundle();
   console.log(await withPage(async (page) => { await open(page, code); return page.evaluate(() => window.live(40)); }, { deadline: 80000 }));
 } else if (import.meta.filename === process.argv[1]) {
-  const { done, errors } = await listen(process.argv.slice(2));
+  const [flag, flat, clock, seconds, lean = 1, rate = 1] = process.argv.slice(2), real = flag === '--story' && [JSON.parse(fs.readFileSync(path.join(root, 'private/play.json'), 'utf8')), 'story', clock, +seconds, flat, +lean, +rate];
+  const { done, errors } = await (real ? listen(['story'], [real]) : listen(process.argv.slice(2)));
   for (const r of done) console.log(r.name.padEnd(9), `peak ${dbOf(r.peak)} dBFS`, ` average ${dbOf(r.rms)}`, ` on small speakers ${dbOf(r.small)}`, ` ears alike ${r.alike.toFixed(2)}`, ` clicks ${r.clicks.join(' ') || 'none'}`, ` update ${r.frameMs.toFixed(2)} ms (worst ${r.worstMs.toFixed(1)})`, ` rendered at ${(r.load * 100).toFixed(0)}% of real time`);
   errors.forEach((e) => console.log('PAGE ERROR', e)); process.exitCode = errors.length || done.some((r) => r.peak > 0.708) ? 1 : 0;
 }

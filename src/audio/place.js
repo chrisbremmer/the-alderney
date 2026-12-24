@@ -34,6 +34,9 @@ export function hear(ear, zone, x, y) {
   return out(0, 200, 0);
 }
 
+// Music from another floor, by way of the street and a window left open a hand's width
+export const afar = (ear) => ({ gain: 0.1 * ear.open, cut: 1500, pan: 0.18, wet: 0.35, big: 0.5 });
+
 const FLOOR = { street: 'snow', away: 'snow', roof: 'snow', stairs: 'stair', lobby: 'tile', basement: 'tile', corridor: 'carpet' };
 export const surface = (zone) => FLOOR[zone] ?? 'wood';
 

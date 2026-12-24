@@ -25,7 +25,7 @@ export async function main({ base = '.', sound } = {}) {
   document.body.append(canvas, caption, where, title);
 
   const story = await fetch(`${base}/story.json`).then((r) => { if (!r.ok) throw new Error('The story did not load.'); return r.json(); });
-  const sim = createSim(story), moments = new Map(story.apartments.map((a) => [a.id, momentsOf(sim, a.id)]));
+  const sim = createSim(story), moments = new Map(story.apartments.map((a) => [a.id, momentsOf(sim, a.id, story.sounds)]));
   const tall = innerWidth / innerHeight < 0.8, note = title.querySelector('p');
   const world = await createWorld({ canvas, sim, story, base, tall, onProgress: (k) => { note.textContent = `Lighting the windows… ${Math.round(k * 100)}%`; } });
   const ears = sound ? sound() : null, heard = ears && hearing(story, sim, mains);

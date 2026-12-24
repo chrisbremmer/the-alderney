@@ -1,0 +1,35 @@
+{
+  "models": {
+    "1k": [
+      "pot_enamel_01",
+      "wooden_spoon",
+      "yellow_onion",
+      "lemon",
+      "food_pomegranate_01",
+      "long_life_food",
+      "wooden_bowl_01",
+      "wooden_crate_01",
+      "painted_wooden_shelves",
+      "wooden_broom",
+      "wicker_basket_02",
+      "alarm_clock_01",
+      "round_spectacles",
+      "jug_01",
+      "multi_cleaner_bottle",
+      "wooden_stool_01",
+      "potted_plant_04"
+    ]
+  },
+  "textures": {
+    "1k": [
+      "terry_cloth",
+      "gingham_check",
+      "macro_flour"
+    ],
+    "2k": [
+      "beige_wall_001",
+      "kitchen_wood",
+      "poly_wool_herringbone"
+    ]
+  }
+}

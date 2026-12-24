@@ -1,0 +1,2105 @@
+{
+ "wren": {
+  "age": 27,
+  "height": 1.64,
+  "skin": [
+   0.36,
+   0.185,
+   0.115
+  ],
+  "lips": [
+   0.3,
+   0.085,
+   0.07
+  ],
+  "eyes": [
+   0.09,
+   0.04,
+   0.015
+  ],
+  "hair": {
+   "style": "curls",
+   "color": [
+    0.022,
+    0.011,
+    0.006
+   ],
+   "length": 0.095,
+   "curl": 1.7,
+   "radius": 0.0105,
+   "low": 0.02,
+   "strands": 1500,
+   "weight": 0.25
+  },
+  "wear": [
+   {
+    "is": "jeans",
+    "color": [
+     0.075,
+     0.125,
+     0.2
+    ]
+   },
+   {
+    "is": "sweater",
+    "color": [
+     0.5,
+     0.235,
+     0.04
+    ]
+   },
+   {
+    "is": "socks",
+    "color": [
+     0.2,
+     0.035,
+     0.03
+    ]
+   }
+  ]
+ },
+ "grandmother": {
+  "age": 82,
+  "height": 1.55,
+  "weight": 0.5,
+  "stoop": 0.7,
+  "shoulders": 0.95,
+  "skin": [
+   0.52,
+   0.33,
+   0.25
+  ],
+  "lips": [
+   0.36,
+   0.14,
+   0.12
+  ],
+  "eyes": [
+   0.09,
+   0.13,
+   0.17
+  ],
+  "lash": [
+   0.12,
+   0.09,
+   0.07
+  ],
+  "face": {
+   "nose": 0.5,
+   "bridge": 0.4,
+   "ears": 0.6,
+   "long": 0.2
+  },
+  "brows": {
+   "color": [
+    0.3,
+    0.27,
+    0.24
+   ],
+   "thick": 0.6
+  },
+  "hair": {
+   "style": "bun",
+   "color": [
+    0.46,
+    0.44,
+    0.41
+   ],
+   "at": [
+    0,
+    0.085,
+    0.07
+   ],
+   "cover": 0.6
+  },
+  "wear": [
+   {
+    "is": "leggings",
+    "color": [
+     0.2,
+     0.13,
+     0.1
+    ],
+    "hem": 0.0
+   },
+   {
+    "is": "shirt",
+    "color": [
+     0.55,
+     0.47,
+     0.4
+    ]
+   },
+   {
+    "is": "skirt",
+    "color": [
+     0.09,
+     0.075,
+     0.085
+    ],
+    "pattern": "check",
+    "second": [
+     0.2,
+     0.12,
+     0.1
+    ],
+    "third": [
+     0.3,
+     0.26,
+     0.2
+    ]
+   },
+   {
+    "is": "cardigan",
+    "color": [
+     0.16,
+     0.045,
+     0.075
+    ]
+   },
+   {
+    "is": "slippers",
+    "color": [
+     0.2,
+     0.08,
+     0.11
+    ],
+    "kind": 6
+   }
+  ],
+  "extras": [
+   {
+    "is": "glasses",
+    "color": [
+     0.3,
+     0.16,
+     0.06
+    ]
+   }
+  ]
+ },
+ "grocer": {
+  "male": 1,
+  "age": 56,
+  "height": 1.76,
+  "weight": 1.1,
+  "belly": 0.7,
+  "ruddy": 1.6,
+  "skin": [
+   0.5,
+   0.29,
+   0.2
+  ],
+  "lips": [
+   0.34,
+   0.12,
+   0.1
+  ],
+  "eyes": [
+   0.05,
+   0.07,
+   0.05
+  ],
+  "face": {
+   "jaw": 0.8,
+   "cheeks": 1.0,
+   "nose": 0.8,
+   "nose_w": 0.9,
+   "wide": 1.0
+  },
+  "stubble": 0.5,
+  "beard": "moustache",
+  "beard_length": 0.013,
+  "brows": {
+   "thick": 1.6
+  },
+  "hair": {
+   "style": "balding",
+   "bald": 1,
+   "color": [
+    0.1,
+    0.07,
+    0.05
+   ],
+   "grey": 0.4,
+   "length": 0.03
+  },
+  "wear": [
+   {
+    "is": "shirt",
+    "color": [
+     0.5,
+     0.5,
+     0.47
+    ]
+   },
+   {
+    "is": "trousers",
+    "color": [
+     0.06,
+     0.055,
+     0.055
+    ]
+   },
+   {
+    "is": "waistcoat",
+    "color": [
+     0.1,
+     0.075,
+     0.05
+    ]
+   },
+   {
+    "is": "shoes",
+    "color": [
+     0.05,
+     0.022,
+     0.012
+    ]
+   }
+  ],
+  "extras": []
+ },
+ "schoolgirl": {
+  "male": 0.3,
+  "age": 10,
+  "height": 1.38,
+  "weight": -0.35,
+  "head": 1.17,
+  "legs": 0.96,
+  "shoulders": 0.9,
+  "skin": [
+   0.22,
+   0.105,
+   0.06
+  ],
+  "lips": [
+   0.24,
+   0.075,
+   0.065
+  ],
+  "eyes": [
+   0.045,
+   0.02,
+   0.01
+  ],
+  "face": {
+   "nose": -0.9,
+   "bridge": -0.8,
+   "jaw": -0.8,
+   "cheeks": 1.0,
+   "eyes": 1.4,
+   "brow": -1,
+   "long": -0.8,
+   "chin": -0.6,
+   "smile": 0.9,
+   "lips": 0.3
+  },
+  "brows": {
+   "thick": 0.7
+  },
+  "hair": {
+   "style": "plaits",
+   "color": [
+    0.012,
+    0.007,
+    0.005
+   ],
+   "length": 0.2,
+   "tie": [
+    0.6,
+    0.06,
+    0.05
+   ]
+  },
+  "wear": [
+   {
+    "is": "trousers",
+    "color": [
+     0.12,
+     0.2,
+     0.3
+    ],
+    "pattern": "stripes",
+    "second": [
+     0.6,
+     0.58,
+     0.52
+    ],
+    "every": 0.05,
+    "loose": 0.9,
+    "ease": 0.012
+   },
+   {
+    "is": "shirt",
+    "color": [
+     0.12,
+     0.2,
+     0.3
+    ],
+    "pattern": "stripes",
+    "second": [
+     0.6,
+     0.58,
+     0.52
+    ],
+    "every": 0.05,
+    "cuff": false
+   },
+   {
+    "is": "slippers",
+    "color": [
+     0.5,
+     0.12,
+     0.1
+    ],
+    "kind": 6
+   }
+  ]
+ },
+ "carpenter": {
+  "male": 1,
+  "age": 31,
+  "height": 1.88,
+  "weight": -0.25,
+  "shoulders": 1.0,
+  "skin": [
+   0.111,
+   0.047,
+   0.026
+  ],
+  "lips": [
+   0.13,
+   0.045,
+   0.036
+  ],
+  "eyes": [
+   0.03,
+   0.014,
+   0.008
+  ],
+  "whites": [
+   0.5,
+   0.44,
+   0.38
+  ],
+  "face": {
+   "nose_w": 1.0,
+   "nose": 0.2,
+   "lips": 1.2,
+   "bones": 0.8,
+   "jaw": 0.3,
+   "mouth": 0.5
+  },
+  "beard": "short",
+  "beard_length": 0.009,
+  "brows": {
+   "thick": 1.2
+  },
+  "hair": {
+   "style": "afro",
+   "color": [
+    0.009,
+    0.006,
+    0.005
+   ],
+   "length": 0.024,
+   "curl": 1.6,
+   "radius": 0.004,
+   "strands": 1500,
+   "width": 0.9
+  },
+  "wear": [
+   {
+    "is": "jeans",
+    "color": [
+     0.03,
+     0.035,
+     0.05
+    ]
+   },
+   {
+    "is": "sweater",
+    "color": [
+     0.045,
+     0.1,
+     0.085
+    ],
+    "high": true
+   },
+   {
+    "is": "boots",
+    "color": [
+     0.14,
+     0.07,
+     0.03
+    ],
+    "high": 0.25
+   }
+  ]
+ },
+ "teacher": {
+  "male": 0.1,
+  "age": 38,
+  "height": 1.66,
+  "weight": 0.35,
+  "skin": [
+   0.3,
+   0.16,
+   0.095
+  ],
+  "lips": [
+   0.32,
+   0.08,
+   0.075
+  ],
+  "eyes": [
+   0.06,
+   0.028,
+   0.012
+  ],
+  "face": {
+   "nose": 0.6,
+   "bridge": 0.8,
+   "lips": 0.5,
+   "eyes": 0.5,
+   "tilt": 0.4,
+   "long": 0.3
+  },
+  "brows": {
+   "thick": 1.3,
+   "color": [
+    0.015,
+    0.009,
+    0.007
+   ]
+  },
+  "hair": {
+   "style": "scarf"
+  },
+  "headscarf": {
+   "color": [
+    0.1,
+    0.17,
+    0.2
+   ]
+  },
+  "wear": [
+   {
+    "is": "dress",
+    "color": [
+     0.2,
+     0.05,
+     0.06
+    ],
+    "hem": 0.22,
+    "sleeve": 0.97,
+    "ease": 0.011
+   },
+   {
+    "is": "shoes",
+    "color": [
+     0.02,
+     0.018,
+     0.018
+    ]
+   }
+  ],
+  "extras": []
+ },
+ "professor": {
+  "male": 0.95,
+  "age": 77,
+  "height": 1.74,
+  "weight": -0.2,
+  "stoop": 0.55,
+  "belly": 0.35,
+  "skin": [
+   0.47,
+   0.3,
+   0.22
+  ],
+  "lips": [
+   0.32,
+   0.15,
+   0.13
+  ],
+  "eyes": [
+   0.1,
+   0.12,
+   0.12
+  ],
+  "lash": [
+   0.15,
+   0.12,
+   0.1
+  ],
+  "face": {
+   "nose": 1.2,
+   "bridge": 1.1,
+   "long": 0.8,
+   "ears": 1.0,
+   "bones": 0.5,
+   "brow": 0.8,
+   "wide": -0.4
+  },
+  "brows": {
+   "thick": 1.7,
+   "color": [
+    0.4,
+    0.38,
+    0.35
+   ]
+  },
+  "hair": {
+   "style": "crop",
+   "color": [
+    0.5,
+    0.48,
+    0.45
+   ],
+   "length": 0.055,
+   "recede": 1.3,
+   "mess": 0.4,
+   "strands": 1100,
+   "cover": 0.45,
+   "volume": 0.012,
+   "sweep": 0.6
+  },
+  "wear": [
+   {
+    "is": "trousers",
+    "color": [
+     0.28,
+     0.27,
+     0.3
+    ],
+    "pattern": "stripes",
+    "loose": 0.9,
+    "second": [
+     0.42,
+     0.4,
+     0.36
+    ]
+   },
+   {
+    "is": "shirt",
+    "color": [
+     0.28,
+     0.27,
+     0.3
+    ],
+    "pattern": "stripes",
+    "second": [
+     0.42,
+     0.4,
+     0.36
+    ],
+    "sleeve": 0.8,
+    "cuff": false
+   },
+   {
+    "is": "gown",
+    "color": [
+     0.11,
+     0.025,
+     0.03
+    ],
+    "trim": [
+     0.05,
+     0.02,
+     0.022
+    ]
+   },
+   {
+    "is": "slippers",
+    "color": [
+     0.07,
+     0.035,
+     0.02
+    ]
+   }
+  ],
+  "extras": [
+   {
+    "is": "glasses",
+    "color": [
+     0.03,
+     0.02,
+     0.015
+    ],
+    "size": 0.0205
+   }
+  ]
+ },
+ "visitor": {
+  "age": 45,
+  "height": 1.72,
+  "weight": -0.1,
+  "skin": [
+   0.55,
+   0.35,
+   0.265
+  ],
+  "lips": [
+   0.42,
+   0.06,
+   0.06
+  ],
+  "eyes": [
+   0.05,
+   0.09,
+   0.07
+  ],
+  "face": {
+   "nose": 0.3,
+   "bones": 1.0,
+   "cheeks": -0.7,
+   "jaw": 0.3,
+   "chin": 0.5,
+   "long": 0.4,
+   "lips": -0.2
+  },
+  "hair": {
+   "style": "long",
+   "color": [
+    0.24,
+    0.075,
+    0.03
+   ],
+   "length": 0.3,
+   "wave": 0.006,
+   "part": 0.025
+  },
+  "wear": [
+   {
+    "is": "leggings",
+    "color": [
+     0.015,
+     0.014,
+     0.016
+    ],
+    "hem": 0.0
+   },
+   {
+    "is": "dress",
+    "color": [
+     0.03,
+     0.06,
+     0.055
+    ],
+    "hem": 0.5
+   },
+   {
+    "is": "coat",
+    "color": [
+     0.3,
+     0.2,
+     0.12
+    ]
+   },
+   {
+    "is": "boots",
+    "color": [
+     0.03,
+     0.017,
+     0.012
+    ],
+    "high": 0.7
+   }
+  ],
+  "extras": [
+   {
+    "is": "scarf",
+    "color": [
+     0.3,
+     0.03,
+     0.035
+    ]
+   }
+  ]
+ },
+ "boy": {
+  "male": 0.45,
+  "age": 11,
+  "height": 1.43,
+  "weight": -0.4,
+  "head": 1.15,
+  "legs": 0.97,
+  "shoulders": 0.92,
+  "skin": [
+   0.56,
+   0.36,
+   0.27
+  ],
+  "lips": [
+   0.45,
+   0.18,
+   0.16
+  ],
+  "eyes": [
+   0.07,
+   0.11,
+   0.08
+  ],
+  "freckles": 1.0,
+  "ruddy": 1.4,
+  "seed": 9,
+  "face": {
+   "nose": -0.7,
+   "bridge": -0.7,
+   "nose_up": 0.8,
+   "jaw": -0.7,
+   "cheeks": 0.7,
+   "eyes": 1.2,
+   "brow": -1,
+   "long": -0.7,
+   "chin": -0.4,
+   "smile": 0.8,
+   "ears": 0.9
+  },
+  "brows": {
+   "thick": 0.8,
+   "color": [
+    0.2,
+    0.09,
+    0.035
+   ]
+  },
+  "hair": {
+   "style": "crop",
+   "color": [
+    0.3,
+    0.13,
+    0.045
+   ],
+   "length": 0.05,
+   "mess": 0.45,
+   "sweep": -0.9,
+   "volume": 0.012,
+   "strands": 1500
+  },
+  "wear": [
+   {
+    "is": "jeans",
+    "color": [
+     0.06,
+     0.085,
+     0.13
+    ]
+   },
+   {
+    "is": "sweater",
+    "color": [
+     0.42,
+     0.05,
+     0.045
+    ],
+    "pattern": "stripes",
+    "second": [
+     0.62,
+     0.56,
+     0.44
+    ],
+    "every": 0.085,
+    "gap": 0.35
+   },
+   {
+    "is": "socks",
+    "color": [
+     0.35,
+     0.35,
+     0.33
+    ]
+   }
+  ]
+ },
+ "porter": {
+  "male": 1,
+  "age": 62,
+  "height": 1.79,
+  "weight": 0.55,
+  "belly": 0.4,
+  "skin": [
+   0.13,
+   0.06,
+   0.034
+  ],
+  "lips": [
+   0.17,
+   0.065,
+   0.052
+  ],
+  "eyes": [
+   0.03,
+   0.015,
+   0.009
+  ],
+  "whites": [
+   0.48,
+   0.42,
+   0.36
+  ],
+  "seed": 4,
+  "face": {
+   "nose_w": 0.9,
+   "nose": 0.5,
+   "lips": 0.6,
+   "jaw": 0.5,
+   "cheeks": 0.5,
+   "wide": 0.4
+  },
+  "brows": {
+   "thick": 1.3,
+   "color": [
+    0.2,
+    0.19,
+    0.18
+   ]
+  },
+  "beard": "moustache",
+  "beard_color": [
+   0.38,
+   0.37,
+   0.35
+  ],
+  "beard_length": 0.012,
+  "hair": {
+   "style": "crop",
+   "color": [
+    0.3,
+    0.29,
+    0.28
+   ],
+   "length": 0.014,
+   "strands": 1300
+  },
+  "hat": {
+   "is": "peaked",
+   "color": [
+    0.03,
+    0.05,
+    0.04
+   ],
+   "band": [
+    0.42,
+    0.29,
+    0.1
+   ],
+   "peak": [
+    0.012,
+    0.012,
+    0.012
+   ]
+  },
+  "wear": [
+   {
+    "is": "trousers",
+    "color": [
+     0.03,
+     0.04,
+     0.036
+    ]
+   },
+   {
+    "is": "uniform",
+    "color": [
+     0.035,
+     0.075,
+     0.055
+    ],
+    "trim": [
+     0.42,
+     0.29,
+     0.1
+    ]
+   },
+   {
+    "is": "shoes",
+    "color": [
+     0.012,
+     0.011,
+     0.011
+    ]
+   }
+  ]
+ },
+ "nurse": {
+  "age": 34,
+  "height": 1.69,
+  "weight": 0.3,
+  "bust": 0.4,
+  "skin": [
+   0.081,
+   0.035,
+   0.021
+  ],
+  "lips": [
+   0.13,
+   0.035,
+   0.034
+  ],
+  "eyes": [
+   0.025,
+   0.012,
+   0.008
+  ],
+  "whites": [
+   0.5,
+   0.44,
+   0.39
+  ],
+  "seed": 6,
+  "face": {
+   "nose_w": 0.7,
+   "nose": -0.1,
+   "lips": 1.1,
+   "bones": 0.7,
+   "cheeks": 0.4,
+   "eyes": 0.6,
+   "mouth": 0.3
+  },
+  "brows": {
+   "thick": 1.0
+  },
+  "earrings": [
+   0.5,
+   0.36,
+   0.14
+  ],
+  "hair": {
+   "style": "bun",
+   "color": [
+    0.01,
+    0.007,
+    0.006
+   ],
+   "at": [
+    0,
+    0.1,
+    0.055
+   ],
+   "size": 0.04
+  },
+  "wear": [
+   {
+    "is": "leggings",
+    "color": [
+     0.05,
+     0.045,
+     0.05
+    ],
+    "hem": 0.0
+   },
+   {
+    "is": "dress",
+    "color": [
+     0.12,
+     0.22,
+     0.33
+    ],
+    "hem": 0.48,
+    "sleeve": 0.42,
+    "flare": 0.1,
+    "pleat": 5,
+    "collar": 0.03,
+    "neck": "collar",
+    "placket": true,
+    "trim": [
+     0.6,
+     0.6,
+     0.58
+    ],
+    "belt": "buckle",
+    "belt_color": [
+     0.03,
+     0.04,
+     0.07
+    ]
+   },
+   {
+    "is": "cardigan",
+    "color": [
+     0.03,
+     0.045,
+     0.09
+    ],
+    "hem": 0.8
+   },
+   {
+    "is": "shoes",
+    "color": [
+     0.5,
+     0.49,
+     0.46
+    ],
+    "sole": [
+     0.4,
+     0.39,
+     0.36
+    ]
+   }
+  ]
+ },
+ "violinist": {
+  "male": 0.9,
+  "age": 44,
+  "height": 1.73,
+  "weight": -0.45,
+  "skin": [
+   0.44,
+   0.27,
+   0.17
+  ],
+  "lips": [
+   0.33,
+   0.14,
+   0.11
+  ],
+  "eyes": [
+   0.028,
+   0.014,
+   0.009
+  ],
+  "seed": 8,
+  "face": {
+   "nose": -0.2,
+   "bridge": -0.6,
+   "nose_w": 0.35,
+   "bones": 1.0,
+   "cheeks": -0.3,
+   "tilt": 0.9,
+   "eyes": -0.5,
+   "brow": -0.7,
+   "long": 0.3,
+   "lips": 0.2,
+   "jaw": -0.1,
+   "lids": 0.6
+  },
+  "brows": {
+   "thick": 0.9,
+   "gap": 0.002
+  },
+  "beard": "goatee",
+  "beard_length": 0.012,
+  "hair": {
+   "style": "bob",
+   "color": [
+    0.014,
+    0.011,
+    0.01
+   ],
+   "length": 0.08,
+   "part": 0.0,
+   "swept": 2.0,
+   "volume": 0.012,
+   "grey": 0,
+   "strands": 1300,
+   "ribbon": 0.005
+  },
+  "wear": [
+   {
+    "is": "shirt",
+    "color": [
+     0.55,
+     0.54,
+     0.5
+    ]
+   },
+   {
+    "is": "trousers",
+    "color": [
+     0.018,
+     0.018,
+     0.02
+    ]
+   },
+   {
+    "is": "waistcoat",
+    "color": [
+     0.05,
+     0.03,
+     0.055
+    ],
+    "buttons": 5
+   },
+   {
+    "is": "shoes",
+    "color": [
+     0.012,
+     0.01,
+     0.01
+    ]
+   }
+  ]
+ },
+ "cook": {
+  "age": 53,
+  "height": 1.6,
+  "weight": 1.15,
+  "bust": 0.7,
+  "skin": [
+   0.2,
+   0.095,
+   0.05
+  ],
+  "lips": [
+   0.22,
+   0.07,
+   0.055
+  ],
+  "eyes": [
+   0.03,
+   0.015,
+   0.009
+  ],
+  "whites": [
+   0.5,
+   0.45,
+   0.4
+  ],
+  "seed": 11,
+  "face": {
+   "nose": 0.5,
+   "bridge": 0.5,
+   "nose_w": 0.4,
+   "cheeks": 1.0,
+   "lips": 0.4,
+   "wide": 0.6,
+   "eyes": 0.4,
+   "smile": 0.7
+  },
+  "brows": {
+   "thick": 1.4
+  },
+  "earrings": [
+   0.55,
+   0.38,
+   0.12
+  ],
+  "hair": {
+   "style": "tail",
+   "color": [
+    0.016,
+    0.011,
+    0.009
+   ],
+   "at": [
+    0,
+    0.098,
+    -0.02
+   ],
+   "length": 0.34,
+   "grey": 0.2,
+   "tie": [
+    0.4,
+    0.25,
+    0.03
+   ]
+  },
+  "wear": [
+   {
+    "is": "trousers",
+    "color": [
+     0.11,
+     0.075,
+     0.05
+    ],
+    "loose": 0.9
+   },
+   {
+    "is": "dress",
+    "color": [
+     0.05,
+     0.17,
+     0.15
+    ],
+    "hem": 0.6,
+    "sleeve": 0.75,
+    "flare": 0.08,
+    "pleat": 4
+   },
+   {
+    "is": "slippers",
+    "color": [
+     0.12,
+     0.06,
+     0.035
+    ]
+   }
+  ],
+  "extras": [
+   {
+    "is": "apron",
+    "color": [
+     0.56,
+     0.52,
+     0.44
+    ],
+    "hem": 0.66
+   }
+  ]
+ },
+ "student": {
+  "age": 21,
+  "height": 1.71,
+  "weight": -0.15,
+  "skin": [
+   0.17,
+   0.078,
+   0.045
+  ],
+  "lips": [
+   0.22,
+   0.062,
+   0.055
+  ],
+  "eyes": [
+   0.035,
+   0.017,
+   0.01
+  ],
+  "seed": 12,
+  "face": {
+   "nose_w": 0.6,
+   "lips": 0.9,
+   "cheeks": 0.4,
+   "eyes": 0.8,
+   "jaw": -0.2,
+   "chin": 0.2,
+   "bones": 0.5
+  },
+  "brows": {
+   "thick": 1.1
+  },
+  "earrings": [
+   0.5,
+   0.5,
+   0.5
+  ],
+  "hair": {
+   "style": "locs",
+   "color": [
+    0.02,
+    0.011,
+    0.008
+   ],
+   "length": 0.27,
+   "part": 0.012
+  },
+  "wear": [
+   {
+    "is": "leggings",
+    "color": [
+     0.02,
+     0.02,
+     0.026
+    ],
+    "hem": 0.02
+   },
+   {
+    "is": "sweater",
+    "color": [
+     0.3,
+     0.28,
+     0.36
+    ],
+    "hem": 0.7,
+    "ease": 0.022,
+    "loose": 0.9,
+    "pattern": "marl"
+   },
+   {
+    "is": "boots",
+    "color": [
+     0.05,
+     0.02,
+     0.018
+    ],
+    "high": 0.45
+   }
+  ]
+ },
+ "clockmaker": {
+  "male": 1,
+  "age": 85,
+  "height": 1.68,
+  "weight": -0.45,
+  "stoop": 0.95,
+  "shoulders": 0.93,
+  "skin": [
+   0.098,
+   0.044,
+   0.027
+  ],
+  "lips": [
+   0.13,
+   0.055,
+   0.045
+  ],
+  "eyes": [
+   0.05,
+   0.04,
+   0.035
+  ],
+  "whites": [
+   0.44,
+   0.38,
+   0.32
+  ],
+  "seed": 13,
+  "face": {
+   "nose": 0.9,
+   "nose_w": 0.8,
+   "lips": 0.5,
+   "ears": 1.1,
+   "bones": 0.9,
+   "cheeks": -1.0,
+   "long": 0.5
+  },
+  "brows": {
+   "thick": 1.5,
+   "color": [
+    0.45,
+    0.44,
+    0.42
+   ]
+  },
+  "beard": "full",
+  "beard_color": [
+   0.5,
+   0.49,
+   0.47
+  ],
+  "beard_length": 0.022,
+  "hair": {
+   "style": "balding",
+   "bald": 1,
+   "color": [
+    0.48,
+    0.47,
+    0.45
+   ],
+   "length": 0.02,
+   "cover": 0.6
+  },
+  "wear": [
+   {
+    "is": "shirt",
+    "color": [
+     0.5,
+     0.5,
+     0.52
+    ]
+   },
+   {
+    "is": "trousers",
+    "color": [
+     0.13,
+     0.105,
+     0.075
+    ],
+    "loose": 0.9
+   },
+   {
+    "is": "cardigan",
+    "color": [
+     0.1,
+     0.12,
+     0.07
+    ],
+    "hem": 0.79,
+    "vee": 1.1
+   },
+   {
+    "is": "slippers",
+    "color": [
+     0.12,
+     0.05,
+     0.03
+    ]
+   }
+  ],
+  "extras": [
+   {
+    "is": "tie",
+    "color": [
+     0.18,
+     0.03,
+     0.03
+    ],
+    "second": [
+     0.4,
+     0.3,
+     0.12
+    ]
+   },
+   {
+    "is": "glasses",
+    "color": [
+     0.45,
+     0.33,
+     0.12
+    ],
+    "metal": true
+   }
+  ]
+ },
+ "mother": {
+  "age": 36,
+  "height": 1.67,
+  "weight": 0.55,
+  "bust": 0.6,
+  "skin": [
+   0.42,
+   0.245,
+   0.165
+  ],
+  "lips": [
+   0.38,
+   0.13,
+   0.11
+  ],
+  "eyes": [
+   0.07,
+   0.035,
+   0.013
+  ],
+  "seed": 14,
+  "face": {
+   "nose": 0.2,
+   "cheeks": 0.6,
+   "jaw": 0.1,
+   "lips": 0.2,
+   "eyes": 0.2,
+   "smile": 0.5,
+   "long": -0.2
+  },
+  "hair": {
+   "style": "bun",
+   "color": [
+    0.075,
+    0.035,
+    0.016
+   ],
+   "at": [
+    0.012,
+    0.075,
+    0.085
+   ],
+   "size": 0.038,
+   "volume": 0.014
+  },
+  "wear": [
+   {
+    "is": "trousers",
+    "color": [
+     0.42,
+     0.42,
+     0.46
+    ],
+    "loose": 0.9,
+    "pattern": "stripes",
+    "second": [
+     0.14,
+     0.17,
+     0.32
+    ],
+    "every": 0.06,
+    "gap": 0.55
+   },
+   {
+    "is": "tee",
+    "color": [
+     0.5,
+     0.49,
+     0.47
+    ]
+   },
+   {
+    "is": "gown",
+    "color": [
+     0.17,
+     0.25,
+     0.24
+    ],
+    "trim": [
+     0.13,
+     0.2,
+     0.195
+    ],
+    "hem": 0.5
+   },
+   {
+    "is": "slippers",
+    "color": [
+     0.42,
+     0.38,
+     0.33
+    ],
+    "kind": 6
+   }
+  ]
+ },
+ "bachelor": {
+  "male": 1,
+  "age": 39,
+  "height": 1.82,
+  "weight": 0.85,
+  "belly": 0.75,
+  "skin": [
+   0.5,
+   0.3,
+   0.22
+  ],
+  "lips": [
+   0.4,
+   0.16,
+   0.14
+  ],
+  "eyes": [
+   0.06,
+   0.09,
+   0.12
+  ],
+  "ruddy": 1.3,
+  "seed": 15,
+  "face": {
+   "nose": 0.3,
+   "nose_w": 0.3,
+   "cheeks": 0.7,
+   "jaw": 0.4,
+   "wide": 0.5,
+   "smile": 0.5
+  },
+  "brows": {
+   "thick": 1.3
+  },
+  "beard": "full",
+  "beard_length": 0.024,
+  "beard_color": [
+   0.15,
+   0.06,
+   0.022
+  ],
+  "hair": {
+   "style": "crop",
+   "color": [
+    0.11,
+    0.052,
+    0.023
+   ],
+   "length": 0.06,
+   "mess": 0.3,
+   "sweep": 0.7,
+   "volume": 0.014,
+   "recede": 0.5
+  },
+  "wear": [
+   {
+    "is": "trousers",
+    "color": [
+     0.3,
+     0.05,
+     0.045
+    ],
+    "loose": 0.9,
+    "pattern": "plaid",
+    "second": [
+     0.04,
+     0.06,
+     0.045
+    ],
+    "every": 0.1
+   },
+   {
+    "is": "tee",
+    "color": [
+     0.13,
+     0.16,
+     0.2
+    ]
+   },
+   {
+    "is": "socks",
+    "color": [
+     0.3,
+     0.3,
+     0.28
+    ],
+    "high": 0.3
+   }
+  ]
+ },
+ "widow": {
+  "age": 71,
+  "height": 1.62,
+  "weight": -0.25,
+  "stoop": 0.25,
+  "skin": [
+   0.5,
+   0.32,
+   0.23
+  ],
+  "lips": [
+   0.36,
+   0.045,
+   0.05
+  ],
+  "eyes": [
+   0.05,
+   0.04,
+   0.03
+  ],
+  "seed": 16,
+  "lash": [
+   0.03,
+   0.025,
+   0.022
+  ],
+  "face": {
+   "nose": 0.7,
+   "bridge": 0.9,
+   "bones": 1.0,
+   "cheeks": -0.4,
+   "long": 0.3,
+   "chin": 0.4,
+   "lips": -0.1
+  },
+  "brows": {
+   "thick": 0.7,
+   "color": [
+    0.16,
+    0.14,
+    0.13
+   ],
+   "arch": 1.5
+  },
+  "earrings": [
+   0.7,
+   0.66,
+   0.58
+  ],
+  "hair": {
+   "style": "bob",
+   "color": [
+    0.58,
+    0.56,
+    0.53
+   ],
+   "length": 0.105,
+   "part": 0.03,
+   "volume": 0.02,
+   "strands": 1000,
+   "fringe": false
+  },
+  "wear": [
+   {
+    "is": "leggings",
+    "color": [
+     0.03,
+     0.026,
+     0.03
+    ],
+    "hem": 0.0
+   },
+   {
+    "is": "dress",
+    "color": [
+     0.022,
+     0.02,
+     0.028
+    ],
+    "hem": 0.42,
+    "sleeve": 0.9,
+    "neck": "crew",
+    "flare": 0.12
+   },
+   {
+    "is": "heels",
+    "color": [
+     0.02,
+     0.012,
+     0.013
+    ]
+   }
+  ],
+  "extras": [
+   {
+    "is": "scarf",
+    "color": [
+     0.24,
+     0.03,
+     0.09
+    ],
+    "kind": 6,
+    "ends": false,
+    "wide": 1.5
+   }
+  ]
+ },
+ "courier": {
+  "male": 0.95,
+  "age": 24,
+  "height": 1.75,
+  "weight": -0.35,
+  "skin": [
+   0.4,
+   0.235,
+   0.145
+  ],
+  "lips": [
+   0.33,
+   0.13,
+   0.11
+  ],
+  "eyes": [
+   0.03,
+   0.015,
+   0.009
+  ],
+  "seed": 17,
+  "face": {
+   "bridge": -0.7,
+   "nose": -0.3,
+   "nose_w": 0.4,
+   "bones": 0.6,
+   "tilt": 0.8,
+   "eyes": -0.3,
+   "lids": 0.5,
+   "cheeks": 0.2,
+   "brow": -0.8,
+   "jaw": -0.2,
+   "smile": 0.6
+  },
+  "brows": {
+   "thick": 1.1
+  },
+  "hair": {
+   "style": "crop",
+   "color": [
+    0.012,
+    0.01,
+    0.01
+   ],
+   "length": 0.045,
+   "sweep": -1.0
+  },
+  "hat": {
+   "is": "beanie",
+   "color": [
+    0.62,
+    0.29,
+    0.04
+   ]
+  },
+  "wear": [
+   {
+    "is": "jeans",
+    "color": [
+     0.05,
+     0.06,
+     0.085
+    ]
+   },
+   {
+    "is": "sweater",
+    "color": [
+     0.3,
+     0.3,
+     0.3
+    ],
+    "high": true
+   },
+   {
+    "is": "jacket",
+    "color": [
+     0.035,
+     0.1,
+     0.17
+    ],
+    "hem": 0.76,
+    "ease": 0.026,
+    "loose": 0.6,
+    "fold": 1.3,
+    "buttons": 4
+   },
+   {
+    "is": "boots",
+    "color": [
+     0.1,
+     0.06,
+     0.03
+    ],
+    "high": 0.2
+   }
+  ]
+ },
+ "dancer": {
+  "age": 29,
+  "height": 1.76,
+  "weight": -0.55,
+  "legs": 1.04,
+  "skin": [
+   0.092,
+   0.041,
+   0.026
+  ],
+  "lips": [
+   0.15,
+   0.04,
+   0.036
+  ],
+  "eyes": [
+   0.022,
+   0.011,
+   0.007
+  ],
+  "whites": [
+   0.52,
+   0.46,
+   0.41
+  ],
+  "seed": 18,
+  "face": {
+   "bones": 1.1,
+   "cheeks": -0.5,
+   "lips": 1.0,
+   "nose_w": 0.4,
+   "jaw": -0.4,
+   "long": 0.1,
+   "eyes": 0.6,
+   "tilt": 0.3
+  },
+  "brows": {
+   "thick": 0.9,
+   "arch": 1.3
+  },
+  "earrings": [
+   0.6,
+   0.42,
+   0.15
+  ],
+  "hair": {
+   "style": "crop",
+   "color": [
+    0.009,
+    0.006,
+    0.005
+   ],
+   "length": 0.009,
+   "strands": 1500,
+   "cover": 0.95
+  },
+  "wear": [
+   {
+    "is": "dress",
+    "color": [
+     0.36,
+     0.018,
+     0.024
+    ],
+    "hem": 0.4,
+    "sleeve": 0.22,
+    "neck": "scoop",
+    "flare": 0.34,
+    "pleat": 12,
+    "ease": 0.008,
+    "belt": "buckle",
+    "belt_color": [
+     0.03,
+     0.01,
+     0.012
+    ]
+   },
+   {
+    "is": "heels",
+    "color": [
+     0.2,
+     0.012,
+     0.016
+    ]
+   }
+  ]
+ },
+ "watchman": {
+  "male": 1,
+  "age": 50,
+  "height": 1.8,
+  "weight": 0.3,
+  "skin": [
+   0.34,
+   0.185,
+   0.115
+  ],
+  "lips": [
+   0.28,
+   0.11,
+   0.09
+  ],
+  "eyes": [
+   0.035,
+   0.02,
+   0.012
+  ],
+  "stubble": 0.9,
+  "seed": 19,
+  "face": {
+   "nose": 0.9,
+   "bridge": 1.2,
+   "jaw": 0.7,
+   "chin": 0.6,
+   "brow": 0.8,
+   "long": 0.4,
+   "smile": 0.1
+  },
+  "brows": {
+   "thick": 1.6
+  },
+  "hair": {
+   "style": "crop",
+   "color": [
+    0.03,
+    0.024,
+    0.021
+   ],
+   "length": 0.03,
+   "grey": 0.3
+  },
+  "hat": {
+   "is": "cap",
+   "color": [
+    0.12,
+    0.1,
+    0.075
+   ]
+  },
+  "wear": [
+   {
+    "is": "trousers",
+    "color": [
+     0.05,
+     0.047,
+     0.042
+    ]
+   },
+   {
+    "is": "sweater",
+    "color": [
+     0.12,
+     0.05,
+     0.03
+    ],
+    "high": true
+   },
+   {
+    "is": "coat",
+    "color": [
+     0.045,
+     0.055,
+     0.075
+    ],
+    "hem": 0.5
+   },
+   {
+    "is": "boots",
+    "color": [
+     0.03,
+     0.02,
+     0.014
+    ],
+    "high": 0.25
+   }
+  ],
+  "extras": [
+   {
+    "is": "scarf",
+    "color": [
+     0.3,
+     0.27,
+     0.2
+    ],
+    "second": [
+     0.1,
+     0.12,
+     0.16
+    ]
+   }
+  ]
+ },
+ "teenager": {
+  "male": 0.75,
+  "age": 16,
+  "height": 1.72,
+  "weight": -0.6,
+  "head": 1.03,
+  "shoulders": 0.95,
+  "skin": [
+   0.15,
+   0.068,
+   0.039
+  ],
+  "lips": [
+   0.17,
+   0.055,
+   0.047
+  ],
+  "eyes": [
+   0.028,
+   0.014,
+   0.009
+  ],
+  "seed": 20,
+  "face": {
+   "nose_w": 0.6,
+   "lips": 0.8,
+   "cheeks": 0.2,
+   "jaw": -0.4,
+   "eyes": 0.7,
+   "brow": -0.4,
+   "smile": 0.2
+  },
+  "hair": {
+   "style": "braids",
+   "color": [
+    0.011,
+    0.008,
+    0.007
+   ],
+   "length": 0.125,
+   "part": 0.0
+  },
+  "wear": [
+   {
+    "is": "jeans",
+    "color": [
+     0.13,
+     0.15,
+     0.17
+    ],
+    "loose": 0.8
+   },
+   {
+    "is": "sweater",
+    "color": [
+     0.06,
+     0.075,
+     0.06
+    ],
+    "ease": 0.024,
+    "loose": 0.9,
+    "hem": 0.77,
+    "neck": "crew"
+   },
+   {
+    "is": "socks",
+    "color": [
+     0.5,
+     0.49,
+     0.46
+    ]
+   }
+  ],
+  "extras": []
+ }
+}

@@ -5,11 +5,12 @@ import { BLACKOUT, isBlackout } from '../engine/clock.js';
 import { ROOMS, STREET, roomSound } from './beds.js';
 import { DOINGS, ONGOING, footfall } from './doings.js';
 import { clamp, hash, mix, smooth } from './dsp.js';
-import { EVENTS, timetable } from './events.js';
+import { EVENTS, making, timetable } from './events.js';
 import * as F from './foley.js';
 import { Library, RATE } from './library.js';
 import { murmur, pitchOf } from './murmur.js';
-import { curve, gust, hear, isApt, listener, originOf, settle, share, surface, thin } from './place.js';
+import { afar, curve, gust, hear, isApt, listener, originOf, settle, share, surface, thin } from './place.js';
+import { PLAYERS as MUSIC, lengthOf, playScore } from './score.js';
 import { Tape } from './tape.js';
 import { VIOLIN_RATE, perform } from './violin.js';
 
@@ -17,6 +18,7 @@ const LOUDEST = 7; // rooms playing at once
 const VOICES = 28; // short sounds at once
 const PLAYERS = 2; // different violinists worth rendering
 const LOUD = 2.1; // a quiet night still has to be heard on a laptop
+const AHEAD = 6; // pieces of music kept ready, the nearest in time first
 const LEAD = 0.17; // seconds of a short sound heard when time runs backwards
 
 // Short sounds are made ahead, since they are wanted the moment something happens
@@ -30,13 +32,15 @@ const CUE = { pin: 'pin', book: 'notebook', notebook: 'notebook', 'open notebook
 const flat = (gain, cut = 18000, big = 0, wet = 0) => ({ gain, cut, pan: 0, wet, big });
 // Things stand somewhere in a room, not all in the middle of it
 const aside = (zone, key) => (isApt(zone) ? ((hash(key) % 100) / 100 - 0.5) * 3.2 : 0);
+const ALL = new Set(['building', 'basement']); // what happens here is felt on every floor
+const PLAYING = new Set(['play', 'ukulele', 'violin']);
 const humsOf = (room) => [].concat(room.hum ?? []).map(roomSound).filter(Boolean);
 
 // context and budget are for tests, which render faster than real time.
 export function createSound({ context = null, budget = 3 } = {}) {
   const lib = new Library();
   let ctx = null, bus, volume, level = 1, frame = 0, voices = 0, last = null, flow = 0, way = 1;
-  let held = new Map(), walks = new Map(), later = [];
+  let held = new Map(), walks = new Map(), later = [], pieces = [], sought = 0;
 
   const bed = (name, def, rank) => lib.get(name, def.make, { rate: def.rate, rank });
   const tune = (melody, player, rank) => lib.get(`tune ${player} ${hash(JSON.stringify(melody))}`, (sr) => perform(melody, sr, player), { rate: VIOLIN_RATE, rank });
@@ -66,6 +70,7 @@ export function createSound({ context = null, budget = 3 } = {}) {
     held = new Map();
     walks = new Map();
     later = [];
+    sought = 0;
     last = null;
     voices = 0;
     const world = ctx.createGain(), room = ctx.createConvolver(), hall = ctx.createConvolver(), cues = ctx.createGain();
@@ -206,7 +211,9 @@ export function createSound({ context = null, budget = 3 } = {}) {
     }
     heard.sort((x, y) => y.full - x.full).splice(LOUDEST);
     let tunes = 0;
+    const tunedTo = new Set(f.listed.filter((e) => e.score?.name === 'broadcast' && t >= e.when && t < e.when + (e.seconds ?? 0)).map((e) => `room ${e.where} radio`));
     for (const { key, name, def, h, on, mine } of heard) {
+      if (tunedTo.has(key)) continue; // the programme has changed
       // Several tunes at once is only noise, so the quieter ones give way
       if (def.tape && ++tunes > 2 && !mine) continue;
       const s = bed(name, def, mine ? 0.45 : 6);
@@ -231,9 +238,9 @@ export function createSound({ context = null, budget = 3 } = {}) {
   }
 
   // Feet and hands. A sound is made when a count of them changes, whichever way time runs.
-  function follow(p, { now, rate, ear, calm }) {
+  function follow(p, { now, rate, ear, calm, scored }) {
     const was = walks.get(p.who), back = rate < 0, phase = back ? p.phase + rate * LEAD : p.phase, seed = p.seed ?? 0;
-    const does = !p.moving && p.seated == null ? DOINGS[p.pose] : null;
+    const does = !p.moving && p.seated == null && !(scored && PLAYING.has(p.pose)) ? DOINGS[p.pose] : null;
     // When the night hurries, people go about things at their own pace: a texture, not a record
     const hurried = Math.abs(rate) > 4, clock = hurried ? now * Math.sign(rate) + (hash(p.who) % 100) : phase;
     const is = { since: p.since, hurried, moving: p.moving, pose: p.pose, n: p.steps ? p.steps(back ? rate * LEAD : 0) ?? was?.n ?? 0 : footfall(phase, p), done: does?.count(clock, seed) ?? null, down: (p.seated ?? 0) > 0.55, next: was?.next ?? 0 };
@@ -263,10 +270,11 @@ export function createSound({ context = null, budget = 3 } = {}) {
     if (floor === 'wood' && luck < 9 && by === 1) say(`creak${luck % 3}`, 0.09, { onset: 0.2 });
   }
 
-  // Everyone who plays gives their own performance, but it is always the same tune
+  // Everyone who plays gives their own performance, but it is always the same tune.
+  // A story that lists its own music is taken at its word instead (see music).
   function violins(f) {
     const { t, rate, ear, still, melody } = f;
-    if (!melody.length) return;
+    if (!melody.length || f.scored) return;
     const playing = f.violins ?? f.people.filter((p) => p.pose === 'violin' && !p.moving && p.seated == null);
     for (const v of playing) {
       if (t < v.since || t >= (v.until ?? Infinity)) continue;
@@ -285,7 +293,7 @@ export function createSound({ context = null, budget = 3 } = {}) {
     const { t, rate, a, ear, calm } = f;
     for (const l of f.lines) {
       const p = f.people.find((q) => q.who === l.who), zone = l.zone ?? l.where ?? p?.zone;
-      if (a > 12 || !l.text || !zone) continue;
+      if (a > 12 || !l.text || !zone || l.text.startsWith('(')) continue; // what is in brackets is written, not said
       const pitch = l.pitch ?? p?.pitch ?? pitchOf(l.who), key = `line ${l.who} ${l.t}`;
       const s = lib.get(key, (sr) => murmur(l.text, pitch, l.dur ?? 3, sr, l.who, l.mood ?? p?.mood), { rate: 24000, rank: zone === ear.focus ? 0 : 2 });
       if (!s) continue;
@@ -335,24 +343,67 @@ export function createSound({ context = null, budget = 3 } = {}) {
 
   // The story's own noises, each one made shortly before it is due
   function noises(f) {
-    const { t, a, ear, calm } = f, soon = 40 + a * 6;
-    for (const { key, when, where, name } of timetable(f.events)) {
-      if (Math.abs(t - when) > soon) continue;
-      const def = EVENTS[name], sound = lib.get(`event ${name}`, def.make, { rank: 1 }), o = originOf(where), h = hear(ear, where, o[0] + aside(where, key), o[1]);
-      h.gain *= def.say * calm;
-      if (h.gain > 0.002) happen(f, key, sound, when, def.onset ?? 0.004, h);
+    const { t, a, rate, ear, calm } = f, soon = 40 + a * 6;
+    for (const e of f.listed) {
+      const { key, when, where, name, seconds = 0 } = e;
+      if (e.score || e.from || t < when - soon || t > when + seconds + soon) continue;
+      const def = EVENTS[name], sound = lib.get(`event ${name} ${e.nth ?? 0}`, making(e), { rate: def.rate, rank: 1 }), o = originOf(where);
+      const h = ALL.has(where) ? flat(0.6, curve(5000, 3800, ear.open), 0.35) : hear(ear, where, o[0] + aside(where, key), o[1]);
+      h.gain *= def.say * (e.level ?? 1) * calm;
+      if (h.gain < 0.002) continue;
+      if (!seconds) happen(f, key, sound, when, def.onset ?? 0.004, h);
+      else if (sound && t >= when && t < when + seconds) hold(key, sound, h, { pos: t - when, rate });
+    }
+  }
+
+  // The music a story lists. Each piece is made ahead of time, nearest first, and the ones left behind are let go.
+  function music(f) {
+    const { t, a, rate, ear, still, melody, now } = f;
+    if (!f.scored || !melody.length) return;
+    const all = f.listed.filter((e) => e.score), piece = (e) => `music ${JSON.stringify(e.score)} ${hash(e.where) % PLAYERS} ${!!e.seconds}`;
+    const ends = (e) => e.when + (e.seconds ?? lengthOf(e.score, melody)), away = (e) => (t < e.when ? e.when - t : Math.max(0, t - ends(e)) * 3);
+    if (now >= sought) {
+      sought = now + 0.5;
+      const near = [...new Map(all.sort((x, y) => away(x) - away(y)).map((e) => [piece(e), e])).entries()].slice(0, AHEAD);
+      for (const [i, [name, e]] of near.entries()) lib.get(name, playScore(e.score, melody, hash(e.where) % PLAYERS, !!e.seconds), { rate: MUSIC[e.score.name].rate, rank: away(e) < 60 + 10 * a ? 0.42 : 5 + i / 10 });
+      const keep = new Set(near.map(([name]) => name));
+      for (const name of pieces) if (!keep.has(name)) { lib.ready.delete(name); lib.jobs.delete(name); }
+      pieces = [...keep];
+    }
+    // One thing at a time in each room: whatever was begun last
+    const latest = new Map();
+    f.wanting = false;
+    for (const e of all) if (t >= e.when && (latest.get(`${e.where} ${e.score.name}`)?.when ?? -1) < e.when) latest.set(`${e.where} ${e.score.name}`, e);
+    const windows = f.listed.filter((e) => e.from && e.where === ear.focus && t >= e.when && t < e.when + (e.seconds ?? 10));
+    for (const e of latest.values()) {
+      const sound = lib.ready.get(piece(e)), def = MUSIC[e.score.name], o = originOf(e.where), h = hear(ear, e.where, o[0] + aside(e.where, e.score.name), o[1]);
+      if (t >= ends(e)) { if (e.seconds) continue; } else if (!sound) f.wanting = true;
+      if (!sound) continue;
+      // A wall takes the top off music but not the tune, once you are close enough to be listening
+      const next = ear.focus !== e.where;
+      h.gain *= (next ? mix(0.95, 1.2, ear.s) : mix(0.95, def.say, ear.open)) * (e.level ?? 1);
+      h.cut = Math.min(15000, h.cut * (next ? mix(2, 3.2, ear.s) : 2));
+      h.wet = mix(0.4, 1.15, ear.open);
+      h.big = Math.max(h.big, 0.08);
+      // Through an open window it comes round by the street, thin and late
+      const way = windows.find((w) => w.from === e.where), out = way && afar(ear);
+      if (out && out.gain * (way.level ?? 1) > h.gain) Object.assign(h, out, { gain: out.gain * (way.level ?? 1) });
+      h.gain *= still;
+      if (e.seconds) hold(e.key, sound, h, { pos: t - e.when, rate });
+      else happen(f, e.key, sound, e.when, 0.004, h);
     }
   }
 
   // Before the tap there is nothing to play, but plenty to make
-  function prepare({ rooms, melody }) {
-    if (melody.length) for (let i = 0; i < PLAYERS; i++) tune(melody, i, 4 + i);
+  function prepare({ rooms, melody, scored }) {
+    if (melody.length && !scored) for (let i = 0; i < PLAYERS; i++) tune(melody, i, 4 + i);
     if (melody.length) lib.get('cue solved', (sr) => F.CUES.solved(sr, melody), { rank: 7 });
     for (const r of rooms) for (const name of humsOf(r)) bed(name, ROOMS[name], 6);
   }
 
   function update({ t = 0, rate = 1, focus = null, k = 0, rooms = [], people: cast = [], power = isBlackout(t) ? 0 : 1, melody = [], violins: players = null, lines = [], events = [] } = {}) {
-    prepare({ rooms, melody });
+    const listed = timetable(events), scored = listed.some((e) => e.score);
+    prepare({ rooms, melody, scored });
     if (!ctx) return lib.work(budget * 2); // the title has little else to do
     frame++;
     const now = ctx.currentTime;
@@ -360,18 +411,18 @@ export function createSound({ context = null, budget = 3 } = {}) {
     if (Math.abs(flow) > 0.3) way = Math.sign(flow);
     const pace = flow * way > 0 ? Math.sinh(flow) : 0, a = Math.abs(pace), fast = smooth(Math.log2(Math.max(1, a / 50)) / 6);
     const f = {
-      t, now, a, fast, power, rooms, melody, lines, events, rate: pace, people: cast, violins: players,
+      t, now, a, fast, power, rooms, melody, lines, listed, scored, rate: pace, people: cast, violins: players,
       ear: listener(focus, clamp(k)), dead: power < 0.02,
       dulled: power < 0.02 ? mix(0.3, 1, smooth((t - BLACKOUT.from - 6) / 45)) : 1, // after a bang the ear takes a while to open again
       still: 1 / (1 + 1.2 * fast), // everything gives way as time takes over
       calm: a > 200 ? 0 : 1 / (1 + Math.max(0, a - 1) / 45),
     };
     for (const n of ['room', 'hall']) bus[n].buffer ??= lib.ready.get(n)?.buffer ?? null;
-    for (const part of [street, mains, interiors, people, violins, speech, blackout, bells, noises]) part(f);
+    for (const part of [street, mains, interiors, people, violins, speech, blackout, bells, noises, music]) part(f);
     for (const [key, s] of held) if (s.frame !== frame) release(key, s, s.tape && !key.startsWith('violin') ? 0.15 : 0.45);
     later = later.filter((l) => l.at > now || void l.fn());
     last = { t, power, melody, now };
-    lib.work(budget);
+    lib.work(f.wanting ? budget * 2 : budget); // after a jump into the middle of a tune, it is worth hurrying
   }
 
   function cue(name) {

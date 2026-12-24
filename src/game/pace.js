@@ -1,8 +1,10 @@
 // How fast the night passes. From the street it hurries; at a window it slows to life
 // speed whenever that room has something to show, and drifts quickly through the lulls.
+import { at } from '../engine/clock.js';
+
 export const STREET = 45, LULL = 24;
 
-export function momentsOf(sim, id) {
+export function momentsOf(sim, id, sounds = []) {
   const out = [];
   for (const [who, list] of Object.entries(sim.tracks)) for (const e of list) {
     const i = list.indexOf(e), from = list[i - 1]?.place.zone;
@@ -10,6 +12,7 @@ export function momentsOf(sim, id) {
   }
   for (const l of sim.lines) if ((l.where ?? sim.person(l.who, l.t).zone) === id) out.push([l.t - 2.5, l.t + l.dur + 2]);
   for (const [k, list] of Object.entries(sim.states)) if (k.startsWith(`${id}.`)) for (const e of list) if (e.t > 0) out.push([e.t - 2, e.t + 5]);
+  for (const e of sounds) if (e.where === id && e.caption) { const t = typeof e.t === 'number' ? e.t : at(e.t); out.push([t - 2.5, t + Math.min(e.seconds ?? 4, 12) + 1]); }
   out.sort((a, b) => a[0] - b[0]);
   const merged = [];
   for (const m of out) { const last = merged.at(-1); if (last && m[0] <= last[1] + 4) last[1] = Math.max(last[1], m[1]); else merged.push([...m]); }

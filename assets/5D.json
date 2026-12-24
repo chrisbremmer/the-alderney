@@ -1,0 +1,28 @@
+{
+  "models": {
+    "2k": [
+      "vintage_grandfather_clock_01",
+      "marble_bust_01"
+    ],
+    "1k": [
+      "GreenChair_01",
+      "hanging_picture_frame_03",
+      "pot_enamel_01",
+      "wicker_basket_02",
+      "magnifying_glass_01"
+    ]
+  },
+  "textures": {
+    "2k": [
+      "beige_wall_001",
+      "dark_wood",
+      "black_walnut_veneer_01",
+      "lacquered_cherry_wood",
+      "brown_leather",
+      "cotton_jersey",
+      "poly_wool_herringbone",
+      "herringbone_parquet",
+      "caban"
+    ]
+  }
+}

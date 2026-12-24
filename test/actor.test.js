@@ -27,6 +27,18 @@ test('nobody jumps: position and every joint change smoothly', () => {
   }
 });
 
+test('getting up, people let go of where they were, not of where they are going', () => {
+  // Two tables of different heights: the arms must not jump to the second while still at the first
+  const two = createSim({ people: story.people, spots: { '3B': { low: [-1.06, -3.6, 0.06, 'seat', [[0.45, -2.95]]], high: [-1.7, -1.6, -1.9], aisle: -1.5 } },
+    tracks: { wren: [{ t: '6:00', at: '3B.low', do: 'eat', top: 0.62, seat: 0.4 }, { t: '6:00:20', at: '3B.high', do: 'busy', top: 1.05 }] } });
+  let was = null;
+  for (let t = 19.8; t < 20.4; t += 1 / 60) {
+    const now = skeleton(act(two, 'wren', t).angles).q;
+    if (was) for (const b in now) { const d = (now[b].angleTo(was[b]) * 180) / Math.PI; assert.ok(d < 11, `${b} turned ${d.toFixed(1)} degrees in a frame at ${t.toFixed(2)}`); }
+    was = now;
+  }
+});
+
 test('a footstep is heard when a foot lands, one at a time, and the same number both ways', () => {
   const e = sim.tracks.wren[1], count = (t) => stepsAt(sim, 'wren', t), from = e.t + e.rise, to = e.arrive - e.settle; let last = count(from + 0.01), n = 0;
   for (let t = from + 0.02; t < to - 0.01; t += 0.01) { const now = count(t); assert.ok(now === last || now === last + 1); n += now - last; last = now; }

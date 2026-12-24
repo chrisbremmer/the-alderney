@@ -575,7 +575,7 @@ def build(cast=True):
     carton(0.46, 0.36, 0.33, (-1.78, 4.01, top), 0.1, mats(pale), "MUM'S", size=0.08)
     place('vintage_electric_kettle', (-0.7, 4.2, 0), 0.6, 0.7)
     mug = [(0, 0.004), (0.034, 0.004), (0.037, 0.01), (0.039, 0.088), (0.0415, 0.09), (0.043, 0.086), (0.0415, 0.006), (0.036, 0), (0, 0)]
-    for x, y, c, a in ((-1.4, 3.93, (0.6, 0.24, 0.04), -0.5), (-1.44, 4.1, (0.75, 0.73, 0.68), -0.9)):  # the front of the table is kept clear
+    for x, y, c, a in ((-1.4, 3.93, (0.6, 0.24, 0.04), -0.5), (-1.44, 4.1, (0.75, 0.73, 0.68), -0.9)):
         g = material('mug', c, 0.2, Coat_Weight=0.5)
         with assembly((x, y, top), a):
             lathe('mug', mug, (0, 0, 0), g, 40); tube('mug', [(0.04, 0, 0.072), (0.066, 0, 0.066), (0.066, 0, 0.034), (0.04, 0, 0.022)], 0.0052, g)
@@ -690,7 +690,7 @@ def build(cast=True):
             for q in (-1, 1): lathe('frame eye', [(0.003, 0), (0.007, 0.002), (0.003, 0.004)], (q * (w / 2 - 0.03), -0.015, h * 0.72), brass, 16).rotation_euler = (PI / 2, 0, 0)
             box('frame label', (0.09, 0.001, 0.055), (w * 0.18, -0.0152, h * 0.4), paper, 0)
 
-    # The narrow beam finds the instrument, wherever the shade ended up
+    # Aim the narrow beam once the shade has its final tilt
     far = bpy.data.objects['clamp:far']; here = far.matrix_world.translation.copy()
     far.matrix_world = Matrix.Translation(here) @ (Vector((1.99, 0.86, 0.92)) - here).to_track_quat('-Z', 'Y').to_matrix().to_4x4()
     # What leaks from the vents is for the walls: the ceiling and the plaster over the rail belong to the night

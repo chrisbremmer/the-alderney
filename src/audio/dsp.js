@@ -64,6 +64,8 @@ export class Filter {
   band(x) { this.tick(x); return this.bp * this.r; }
 }
 
+export const blankOf = (seconds, sr) => new Float32Array(Math.round(seconds * sr));
+
 // Long renders pause every few hundred samples, so the game can spread them over frames.
 export function* fill(n, fn) {
   const out = new Float32Array(n);
