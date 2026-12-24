@@ -38,7 +38,9 @@ const apartments = s.apartments.map((a) => {
   if (lost.length) missing.push(`${a.id}: ${lost.length} spots`);
   lost.forEach((k, i) => { spots[a.id][k] = [-1.6 + (3.2 * i) / Math.max(1, lost.length - 1), -1.5, 0]; });
   if (built) { const have = Object.keys(read(`rooms/${a.id}/room.json`).layers), dark = a.lights.map((l) => l.id).filter((l) => !have.includes(l)); if (dark.length) missing.push(`${a.id}: no picture for ${dark.length} of its lights`); } else missing.push(`${a.id}: room`);
-  return { id: a.id, residents: a.residents, lights: a.lights.map(({ id, mains }) => ({ id, mains })), ...(built ? {} : { plate: '3B' }) };
+  // Lights a builder added beyond the story's own are ordinary lamps that burn all evening
+  const extra = built ? Object.keys(read(`rooms/${a.id}/room.json`).layers).filter((l) => l !== 'night' && !a.lights.some((x) => x.id === l)).map((id) => ({ id, mains: true })) : [];
+  return { id: a.id, residents: a.residents, lights: [...a.lights.map(({ id, mains }) => ({ id, mains })), ...extra], ...(built ? {} : { plate: '3B' }) };
 });
 const people = Object.fromEntries(Object.entries(s.people).map(([k, v]) => { const ok = fs.existsSync(p(`people/${k}.json`)) && fs.existsSync(p(`people/${k}-far.json`)); if (!ok) missing.push(`${k}: figure`); return [k, { name: v.name, home: v.home, ...(ok ? {} : { model: 'wren' }) }]; }));
 const play = { title: s.title, apartments, people, spots, tracks: s.tracks, states: s.states, lines: s.lines, sounds: s.sounds.map(({ t, where, what, caption }) => ({ t, where, what, caption })), ...(s.melody ? { melody: s.melody } : {}), ...(s.opening ? { opening: s.opening } : {}), options, ending, hints };

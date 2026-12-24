@@ -52,7 +52,7 @@ def build(cast=True):
     sofa = place('Sofa_01', (-1.0, 3.72, 0), 0.0, 1.13)[0]
     place('throw_pillows_01', (-1.52, 3.62, 0.47), 0.25, 0.72, pick=1)
     place('modern_coffee_table_01', (-0.85, 2.2, 0.015), math.pi / 2, 0.86)
-    place('mid_century_lounge_chair', (1.42, 2.2, 0), -0.85, 0.84)
+    place('mid_century_lounge_chair', (1.6, 2.27, 0), -1.0, 0.84)
     knit = scanned('caban', 0.35, tint=(0.62, 0.36, 0.12), sat=0.75)
     v, f, nx, ny = [], [], 40, 60
     for j in range(ny + 1):  # a throw over the arm of the sofa
@@ -72,12 +72,29 @@ def build(cast=True):
     t.modifiers.new('soften', 'SMOOTH').iterations = 6
     t.modifiers.new('t', 'SOLIDIFY').thickness = 0.01
 
+    # A reading corner, and pots along the sill
+    floor_lamp('lamp', 1.98, 2.64, 70, 2900, 1.52, (0.8, 0.5, 0.26))
+    box('sill board', (1.15, 0.2, 0.028), (1.12, 0.16, 0.27), scanned('herringbone_parquet', 3.0, tint=(0.5, 0.32, 0.2)), 0.004)
+    for x in (0.6, 1.64):
+        box('sill leg', (0.03, 0.19, 0.27), (x, 0.16, 0), scanned('herringbone_parquet', 3.0, tint=(0.5, 0.32, 0.2)), 0.004)
+    for i, (x, pot) in enumerate(((0.68, cream), (0.98, None), (1.3, sage), (1.56, None))):
+        potted(('fern_02', 'calathea_orbifolia_01', 'anthurium_botany_01', 'fern_02')[i], (0, 3, 5, 3)[i], (x, 0.16, 0.285), (0.2, 0.17, 0.2, 0.16)[i], 0.14, i * 1.7, pot)
+    # Whose plants are whose, in felt pen, taped to the door
+    sheet = box('chart', (0.36, 0.003, 0.5), (0.68, D - 0.085, 1.27), material('sheet', (0.8, 0.74, 0.6), 0.85), 0.0005, (0, 0.025, 0))
+    pen = bpy.data.fonts.load('/System/Library/Fonts/Supplemental/Bradley Hand Bold.ttf')
+    felt = material('felt pen', (0.03, 0.09, 0.06), 0.7)
+    for text, size, x, z in (('PLANT HOTEL', 0.05, 0.525, 1.69), ('away till Jan', 0.034, 0.57, 1.645), *((t, 0.036, 0.545 + 0.145 * (i % 2) + R.uniform(-0.006, 0.006), 1.585 - 0.046 * (i // 2)) for i, t in enumerate(('5A  x2', '5B  x1', '5C  x4', '5E  x1', '6B  x3', '6C  x2', '7A  x1', '7C  x5', '7D  x2', '7E  x1')))):
+        c = bpy.data.curves.new('writing', 'FONT'); c.body, c.size, c.font, c.extrude = text, size, pen, 0.0004
+        o = bpy.data.objects.new('writing', c); bpy.context.scene.collection.objects.link(o)
+        o.location, o.rotation_euler = (x, D - 0.089, z), (math.pi / 2, 0.025, 0); c.materials.append(felt)
+
     # On the table
     top = 0.015 + 0.39 * 0.86
     place('book_encyclopedia_set_01', (-1.18, 2.2, top + 0.075), 0.4, pick=0, tilt=(0, math.pi / 2), drop=0.06)
     place('tea_set_01', (-0.72, 2.12, top), 0.5, pick=[4]); place('tea_set_01', (-0.72, 2.12, top + 0.012), 0.5, pick=[0])
     place('tea_set_01', (-0.48, 2.28, top), 2.3, pick=[8, 9])
     place('potted_plant_04', (-0.98, 2.33, top), 0.4, 0.62)
+    candle('candles', (-0.86, 2.05, top), 0.1); candle('candles', (-0.79, 2.09, top), 0.07)
 
     # Shelves of plants on the left, under the grow light
     place('wooden_display_shelves_01', (-2.36, 1.75, 0), math.pi, 1.08)
@@ -90,7 +107,7 @@ def build(cast=True):
     potted('pachira_aquatica_01', [3, 7], (1.78, 3.3, 0), 1.95, 0.46, 0.6)
     red, gold = (material('bauble', c, 0.12, 1.0) for c in ((0.62, 0.03, 0.02), (0.85, 0.5, 0.13)))
     spiral = [(1.78 + (0.4 - 0.22 * k) * math.cos(k * 17 + 2), 3.3 + (0.4 - 0.24 * k) * math.sin(k * 17 + 2), 0.98 + 1.08 * k) for k in [i / 34 for i in range(35)]]
-    fairy_lights('tree lights', spiral, kelvin(2700), watts=0.3)
+    fairy_lights('tree lights', spiral, kelvin(2700), watts=0.3, group_='tree')
     for i in range(15):
         k, a = i / 15, i * 2.4
         r = 0.46 - 0.24 * k
@@ -167,7 +184,7 @@ def build(cast=True):
     mx.inputs[0].default_value = 0.55
     l.new(dif.outputs[0], mx.inputs[1]); l.new(tr.outputs[0], mx.inputs[2]); l.new(mx.outputs[0], n['Material Output'].inputs['Surface'])
     lathe('shade', [(0.235, 1.4), (0.15, 1.7)], (lx, ly, 0), shade, 64).modifiers.new('t', 'SOLIDIFY').thickness = 0.002
-    lamp('lamp', (lx, ly, 1.54), 120, warm, 0.05)
+    lamp('kitchen', (lx, ly, 1.54), 120, warm, 0.05)
     place('modern_ceiling_lamp_01', (1.35, 1.7, H - 0.95), 0, 1.0)
     lamp('kitchen', (1.35, 1.7, H - 0.98), 95, kelvin(3500), 0.09)
     lamp('grow', (-2.2, 1.75, 2.44), 30, (1.0, 0.2, 0.68), kind='AREA', size=(0.12, 1.1))
@@ -175,6 +192,6 @@ def build(cast=True):
     for z in (1.57, 1.04):
         box('grow strip', (0.03, 1.0, 0.012), (-2.2, 1.75, z), glow('grow', (1.0, 0.22, 0.7), 6), 0.004).lightgroup = group('grow')
         lamp('grow', (-2.22, 1.75, z - 0.01), 5, (1.0, 0.2, 0.68), kind='AREA', size=(0.1, 0.95))
-    fairy_lights('wall lights', [(-2.5, D - 0.05, 2.62), (-1.9, D - 0.05, 2.44), (-1.2, D - 0.05, 2.6), (-0.4, D - 0.05, 2.42), (0.4, D - 0.05, 2.58), (1.2, D - 0.05, 2.42), (2.0, D - 0.05, 2.6), (2.52, D - 0.05, 2.5)], kelvin(2700), watts=0.3)
+    fairy_lights('wall lights', [(-2.5, D - 0.05, 2.62), (-1.9, D - 0.05, 2.44), (-1.2, D - 0.05, 2.6), (-0.4, D - 0.05, 2.42), (0.4, D - 0.05, 2.58), (1.2, D - 0.05, 2.42), (2.0, D - 0.05, 2.6), (2.52, D - 0.05, 2.5)], kelvin(2700), watts=0.3, group_='tree')
     outside()
     camera(**CAMERA)
