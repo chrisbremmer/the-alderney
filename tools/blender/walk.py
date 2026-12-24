@@ -4,7 +4,7 @@ import json, math, os
 from mathutils import Vector
 import lib
 
-BODY, HEIGHTS, STEP = 0.15, (0.2, 0.45, 0.75, 1.05, 1.35, 1.6), 0.5
+BODY, HEIGHTS, STEP, NEAR = 0.15, (0.2, 0.45, 0.75, 1.05, 1.35, 1.6), 0.5, 0.9
 
 
 def check(apt):
@@ -49,7 +49,8 @@ def check(apt):
         for b in names[i + 1:]:
             (p, via_p), (q, via_q) = ends[a], ends[b]
             out, back = [p, *via_p], [q, *via_q]
-            mid = [] if aisle is None or abs(out[-1][0] - back[-1][0]) < 0.35 else [(out[-1][0], aisle), (back[-1][0], aisle)]
+            near = not via_p and not via_q and math.dist(p, q) < NEAR
+            mid = [] if aisle is None or near or abs(out[-1][0] - back[-1][0]) < 0.35 else [(out[-1][0], aisle), (back[-1][0], aisle)]
             path = out + mid + back[::-1]
             for u, v in zip(path, path[1:]):
                 n = max(1, round(math.dist(u, v) / 0.06))

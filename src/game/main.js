@@ -1,9 +1,10 @@
 import css from './style.css';
-import { act } from '../engine/actor.js';
+import { hearing } from '../audio/story.js';
+import { act, stepsAt } from '../engine/actor.js';
 import { aptOrigin } from '../engine/layout.js';
 import { BLACKOUT, NIGHT, at, clockText } from '../engine/clock.js';
 import { createSim } from '../engine/sim.js';
-import { createWorld } from '../engine/world.js';
+import { createWorld, mains } from '../engine/world.js';
 import { unseal } from './lock.js';
 import { STREET, momentsOf, rateAt } from './pace.js';
 
@@ -25,7 +26,7 @@ export async function main({ base = '.', sound } = {}) {
   const sim = createSim(story), moments = new Map(story.apartments.map((a) => [a.id, momentsOf(sim, a.id)]));
   const tall = innerWidth / innerHeight < 0.8, note = title.querySelector('p');
   const world = await createWorld({ canvas, sim, story, base, tall, onProgress: (k) => { note.textContent = `Lighting the windows… ${Math.round(k * 100)}%`; } });
-  const ears = sound ? sound() : null;
+  const ears = sound ? sound() : null, heard = ears && hearing(story, sim, mains);
 
   // --- state: everything on screen follows from these few values ---
   const s = { t: at('9:46:44'), mode: 'title', id: null, k: 0, goal: 0, rate: 0, flow: 400, playing: true, sway: [0, 0], aimSway: [0, 0], pan: 0, drag: null, seen: store.get('seen', false), pins: store.get('pins', []), answer: {}, solved: false, show: null, hover: null };
@@ -166,7 +167,7 @@ export async function main({ base = '.', sound } = {}) {
     const [c, ap] = clockText(s.t).split(' '); if (clock.firstChild?.data !== c) { clock.replaceChildren(c, el('small', {}, ap)); track.setAttribute('aria-valuenow', String(Math.round(s.t))); track.setAttribute('aria-valuetext', `${c} ${ap}`); }
     knob.style.left = `${(s.t / NIGHT) * 100}%`;
     const words = say(), text = words.map((w) => w.textContent ?? w).join(''); if (text !== said) { said = text; caption.replaceChildren(...words); }
-    ears?.update({ t: s.t, rate: s.rate, focus: s.id, k: v.k, people: sim.everyone(s.t), lines: sim.speaking(s.t) });
+    ears?.update({ t: s.t, rate: s.rate, focus: s.id, k: v.k, people: sim.everyone(s.t).map((p) => (p.moving ? { ...p, steps: (dt) => stepsAt(sim, p.who, s.t + dt) } : p)), lines: sim.speaking(s.t), ...heard(s.t) });
     // If the picture can't keep up, soften it rather than stutter
     if (dt > 0.03 && s.mode !== 'title') { if (++slow > 45 && (s.sharp ?? 2) > 0.75) { s.sharp = Math.min(devicePixelRatio, s.sharp ?? 2) * 0.8; slow = 0; resize(); } } else slow = Math.max(0, slow - 1);
     if (!s.stop) requestAnimationFrame(frame);

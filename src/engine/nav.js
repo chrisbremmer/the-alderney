@@ -19,6 +19,7 @@ const COMMON = {
 // the end of a coffee table: sofa: [x, z, facing, 'seat', [[x, z]]].
 // Seats are left and reached from a step in front of them.
 export const STEP = 0.5;
+export const NEAR = 0.9; // walk.py checks the same paths
 
 export function createNav(spots) {
   // Front doors stand right of centre unless a room says otherwise
@@ -45,7 +46,9 @@ export function createNav(spots) {
   function around(zone, p, q, out = [], back = []) {
     const z = spots[zone]?.aisle, wrap = (pts) => [...out, ...pts, ...[...back].reverse()].map((pos) => (pos.pos ? pos : { pos, zone }));
     p = out.at(-1) ?? p; q = back.at(-1) ?? q;
-    if (z == null || Math.abs(p[0] - q[0]) < 0.35) return wrap([]);
+    // To a place within reach people just take a step or two, and don't go by the aisle
+    const near = !out.length && !back.length && Math.hypot(p[0] - q[0], p[2] - q[2]) < NEAR;
+    if (z == null || near || Math.abs(p[0] - q[0]) < 0.35) return wrap([]);
     return wrap([[p[0], p[1], z], [q[0], p[1], z]].filter((m, i) => Math.abs((i ? q : p)[2] - z) > 0.15));
   }
 
@@ -86,8 +89,8 @@ export function createNav(spots) {
   }
 
   const cache = new Map();
-  function route(fromRef, toRef) {
-    const key = `${fromRef}>${toRef}`;
+  function route(fromRef, toRef, pace = WALK) {
+    const key = `${fromRef}>${toRef}>${pace}`;
     if (cache.has(key)) return cache.get(key);
     const a = place(fromRef), b = place(toRef);
     const start = front(a), end = front(b), pts = [{ pos: start, zone: a.zone }];
@@ -107,7 +110,7 @@ export function createNav(spots) {
       const p = pts[i - 1].pos, q = pts[i].pos;
       const len = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
       if (len < 1e-6) continue;
-      const dur = len / (pts[i].stair ? CLIMB : WALK);
+      const dur = len / (pts[i].stair ? CLIMB * Math.min(1.2, pace / WALK) : pace);
       // A leg through a doorway belongs to the side being walked on.
       legs.push({ from: p, to: q, t0: t, t1: t + dur, zone: pts[i].zone === pts[i - 1].zone ? pts[i].zone : pts[i - 1].zone, stair: !!pts[i].stair });
       t += dur;

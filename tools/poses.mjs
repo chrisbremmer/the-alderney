@@ -24,6 +24,9 @@ const server = http.createServer((q, r) => {
 });
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 
+// A hug needs someone to hug.
+const pairs = (pose, t) => (pose === 'hug' ? { options: { pair: 1 }, at: [0, 0.18, 0], other: { pose, t, options: { pair: 1, partner: 1, seed: 3 }, at: [0, -0.18, 0], turn: Math.PI } } : {});
+
 const sheets = [];
 if (list) { const { cells, size } = JSON.parse(fs.readFileSync(list, 'utf8')); sheets.push([name, cells, size]); }
 else {
@@ -32,7 +35,7 @@ else {
   const times = [0, 1.1, 2.9, 6.2, 13.7, 31.4].map((t, i) => from + (every ? i * every : t));
   for (let i = 0; i < names.length; i += 3) {
     const some = names.slice(i, i + 3);
-    sheets.push([`${name}-${some.join('-')}`, some.flatMap((pose) => [...times.map((t) => ({ pose, t })), ...times.map((t) => ({ pose, t, view: 'side' }))]), { cols: 12, w: 170, h: 270 }]);
+    sheets.push([`${name}-${some.join('-')}`, some.flatMap((pose) => [...times.map((t) => ({ pose, t, view: 'front', ...pairs(pose, t) })), ...times.map((t) => ({ pose, t, view: 'side', ...pairs(pose, t) }))]), { cols: 12, w: 170, h: 270 }]);
   }
 }
 try {

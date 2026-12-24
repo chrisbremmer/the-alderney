@@ -7,6 +7,7 @@ import { columnX, floorY, parseApt } from './layout.js';
 import { lightPerson, loadPerson } from './person.js';
 import { loadPlate } from './plate.js';
 import { Post } from './post.js';
+import { giveJoints, handProps } from './props.js';
 import { makeSnow } from './snow.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -40,7 +41,7 @@ export async function createWorld({ canvas, sim, story, base = '.', tall = false
     const p = await loadPlate(`${base}/rooms/${story.apartments.find((a) => a.id === id).plate ?? id}${near ? '' : '/far'}`, { box: ROOM_BOX, grid: near ? [360, 225] : [32, 32], shape: near ? 'relief' : 'box' });
     p.mesh.position.copy(originOf(id)); p.mesh.visible = false; scene.add(p.mesh); return p;
   };
-  const addPerson = async (n, near) => { const p = await loadPerson(`${base}/people`, story.people[n].model ?? n, near ? '' : '-far'); p.mesh.visible = false; scene.add(p.mesh); return p; };
+  const addPerson = async (n, near) => { const p = await loadPerson(`${base}/people`, story.people[n].model ?? n, near ? '' : '-far'); if (near) giveJoints(p); p.mesh.visible = false; scene.add(p.mesh); return p; };
   await Promise.all([...ids.map(async (id) => rooms.set(id, step(await addRoom(id, false)))), ...who.map(async (n) => cast.set(n, step(await addPerson(n, false))))]);
 
   // Full-quality rooms and people load when someone leans towards a window, and the oldest are let go.
@@ -93,9 +94,10 @@ export async function createWorld({ canvas, sim, story, base = '.', tall = false
   // Lights people carry. In the hand, so they move as the body does.
   function carried(a, p, t) {
     const h = p.bone('hand.R'), f = [Math.sin(a.facing), -Math.cos(a.facing)];
-    if (a.carry === 'torch' || a.pose === 'torch' || a.pose === 'search') return { at: [h.x + f[0] * 0.1, h.y + f[1] * 0.1, h.z], color: [26, 23, 18], dir: V(f[0], f[1], -0.12 + 0.1 * Math.sin(t * 1.3)).normalize().toArray(), cone: 0.9 };
-    if (a.carry === 'phone' || a.pose === 'phone') return { at: [h.x + f[0] * 0.12, h.y + f[1] * 0.12, h.z + 0.06], color: [0.32, 0.42, 0.62] };
-    if (a.carry === 'candle') { const k = 1 + 0.12 * Math.sin(t * 11) * Math.sin(t * 7.3); return { at: [h.x + f[0] * 0.08, h.y + f[1] * 0.08, h.z + 0.16], color: [2.6 * k, 1.15 * k, 0.32 * k] }; }
+    const has = (n) => a.holds.includes(n);
+    if (has('torch') || a.pose === 'torch' || a.pose === 'search') return { at: [h.x + f[0] * 0.1, h.y + f[1] * 0.1, h.z], color: [26, 23, 18], dir: V(f[0], f[1], -0.12 + 0.1 * Math.sin(t * 1.3)).normalize().toArray(), cone: 0.9 };
+    if (has('phone') || a.pose === 'phone' || a.pose === 'call') return { at: [h.x + f[0] * 0.12, h.y + f[1] * 0.12, h.z + 0.06], color: [0.32, 0.42, 0.62] };
+    if (has('candle')) { const k = 1 + 0.12 * Math.sin(t * 11) * Math.sin(t * 7.3); return { at: [h.x + f[0] * 0.08, h.y + f[1] * 0.08, h.z + 0.16], color: [2.6 * k, 1.15 * k, 0.32 * k] }; }
     return null;
   }
 
@@ -132,13 +134,14 @@ export async function createWorld({ canvas, sim, story, base = '.', tall = false
     for (const [rid, slot] of nearRooms) if (slot.ready) slot.ready.mesh.visible = rid === id && slot.ready === near;
     const outside = [], beams = [], bright = [], seen = [];
     for (const n of who) {
-      const a = act(sim, n, t), far = cast.get(n), inRoom = rooms.has(a.zone), hidden = ['corridor', 'away', 'roof', 'basement'].includes(a.zone) || (!inRoom && /^\d/.test(a.zone)) || (k > 0.95 && a.zone !== id);
+      const a = sim.person(n, t), far = cast.get(n), inRoom = rooms.has(a.zone), hidden = ['corridor', 'away', 'roof', 'basement'].includes(a.zone) || (!inRoom && /^\d/.test(a.zone)) || (k > 0.95 && a.zone !== id);
       const close = !hidden && id && a.zone === id && k > 0.02 ? want(nearCast, n, () => addPerson(n, true), 5) : null, p = close ?? far;
       far.mesh.visible = !hidden && p === far; const slot = nearCast.get(n)?.ready; if (slot) slot.mesh.visible = !hidden && p === slot;
       if (hidden) continue;
-      const o = inRoom ? originOf(a.zone) : V(0, 0, 0);
+      const o = inRoom ? originOf(a.zone) : V(0, 0, 0); Object.assign(a, act(sim, n, t));
       p.mesh.position.copy(o); p.uniforms.viewer.value.copy(camera.position).sub(o);
       p.pose(a.angles, [a.pos[0] - o.x, -a.pos[2], a.pos[1] - o.z], a.facing);
+      if (close) handProps(p, a.moving ? 'walk' : a.pose, a.moving ? t : a.phase, { ...a, props: a.holds.length ? a.holds : undefined });
       seen.push([p, a, o]);
       const c = carried(a, p, t); if (c) { c.by = n; bright.push({ d: c, o }); } a.who = n; if (inRoom) { const u = used.get(a.zone); u.caps.push(...p.capsules()); if (c) u.lights.push(c); } else { outside.push(...p.capsules()); if (c) {
         beams.push(c);

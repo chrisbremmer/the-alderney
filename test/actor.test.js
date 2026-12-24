@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { act } from '../src/engine/actor.js';
+import { act, stepsAt } from '../src/engine/actor.js';
+import { skeleton } from '../src/engine/poses.js';
 import { createSim } from '../src/engine/sim.js';
 
 const story = {
@@ -13,20 +14,23 @@ const sim = createSim(story);
 test('the test story is sound', () => assert.deepEqual(sim.problems, []));
 
 test('nobody jumps: position and every joint change smoothly', () => {
-  let was = act(sim, 'wren', 0);
-  for (let t = 1 / 30; t < 150; t += 1 / 30) {
-    const now = act(sim, 'wren', t);
-    const step = Math.hypot(...now.pos.map((v, i) => v - was.pos[i]));
-    assert.ok(step < 0.07, `moved ${step.toFixed(3)} m in a frame at ${t.toFixed(2)}`);
-    for (const b of new Set([...Object.keys(now.angles), ...Object.keys(was.angles)])) {
-      if (b === 'root') continue;
-      for (let i = 0; i < 3; i++) {
-        const d = Math.abs((now.angles[b]?.[i] ?? 0) - (was.angles[b]?.[i] ?? 0));
-        assert.ok(d < 14, `${b} turned ${d.toFixed(1)} degrees in a frame at ${t.toFixed(2)}`);
-      }
+  // A walking foot really does swing at up to 500 degrees a second; turning on the spot is a little quicker.
+  let was = act(sim, 'wren', 0), bones = skeleton(was.angles).q; const dt = 1 / 60;
+  for (let t = dt; t < 150; t += dt) {
+    const now = act(sim, 'wren', t), next = skeleton(now.angles).q, step = Math.hypot(...now.pos.map((v, i) => v - was.pos[i]));
+    assert.ok(step < 0.035, `moved ${step.toFixed(3)} m in a frame at ${t.toFixed(2)}`);
+    for (const b in next) {
+      const d = (next[b].angleTo(bones[b]) * 180) / Math.PI, most = /thigh|shin|foot|toes/.test(b) ? 15 : 11;
+      assert.ok(d < most, `${b} turned ${d.toFixed(1)} degrees in a frame at ${t.toFixed(2)}`);
     }
-    was = now;
+    was = now; bones = next;
   }
+});
+
+test('a footstep is heard when a foot lands, one at a time, and the same number both ways', () => {
+  const e = sim.tracks.wren[1], count = (t) => stepsAt(sim, 'wren', t), from = e.t + e.rise, to = e.arrive - e.settle; let last = count(from + 0.01), n = 0;
+  for (let t = from + 0.02; t < to - 0.01; t += 0.01) { const now = count(t); assert.ok(now === last || now === last + 1); n += now - last; last = now; }
+  assert.ok(n > 4 && n < 20, `${n} steps`); assert.equal(count(from + 1), count(from + 1));
 });
 
 test('the same moment looks the same whichever way time runs', () => {

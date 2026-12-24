@@ -4,6 +4,8 @@
 // Without --strict, rooms and people that aren't built yet borrow 3B and Wren.
 import fs from 'node:fs';
 import path from 'node:path';
+import { POSES } from '../src/engine/poses.js';
+import { PROPS } from '../src/engine/props.js';
 import { createSim } from '../src/engine/sim.js';
 import { seal } from '../src/game/lock.js';
 
@@ -42,10 +44,21 @@ const apartments = s.apartments.map((a) => {
   const extra = built ? Object.keys(read(`rooms/${a.id}/room.json`).layers).filter((l) => l !== 'night' && !a.lights.some((x) => x.id === l)).map((id) => ({ id, mains: true })) : [];
   return { id: a.id, residents: a.residents, lights: [...a.lights.map(({ id, mains }) => ({ id, mains })), ...extra], ...(built ? {} : { plate: '3B' }) };
 });
-const people = Object.fromEntries(Object.entries(s.people).map(([k, v]) => { const ok = fs.existsSync(p(`people/${k}.json`)) && fs.existsSync(p(`people/${k}-far.json`)); if (!ok) missing.push(`${k}: figure`); return [k, { name: v.name, home: v.home, ...(ok ? {} : { model: 'wren' }) }]; }));
-const play = { title: s.title, apartments, people, spots, tracks: s.tracks, states: s.states, lines: s.lines, sounds: s.sounds.map(({ t, where, what, caption }) => ({ t, where, what, caption })), ...(s.melody ? { melody: s.melody } : {}), ...(s.opening ? { opening: s.opening } : {}), options, ending, hints };
+const people = Object.fromEntries(Object.entries(s.people).map(([k, v]) => { const ok = fs.existsSync(p(`people/${k}.json`)) && fs.existsSync(p(`people/${k}-far.json`)); if (!ok) missing.push(`${k}: figure`); return [k, { name: v.name, home: v.home, ...(v.age >= 66 ? { age: 'old' } : {}), ...(ok ? {} : { model: 'wren' }) }]; }));
+// How each thing is acted: private/stage.json gives, for a person and a time, the pose, what is in their
+// hands there (hold) and on the way (carry), and how they walk. The story's own words for things stay behind.
+const stage = fs.existsSync(p('private/stage.json')) ? read('private/stage.json') : {}, loose = { hold: 0, carry: 0 };
+const named = (x, k) => { const all = x == null ? [] : [].concat(x), ok = all.filter((n) => PROPS.includes(n)); if (ok.length < all.length) loose[k]++; return ok.length ? ok : undefined; };
+const tracks = Object.fromEntries(Object.entries(s.tracks).map(([who, list]) => [who, list.map((e) => {
+  const { t, at, do: does, face, mood, hold, carry, top, seat, pair, partner, taller } = { ...e, ...stage[who]?.[e.t] };
+  return { t, at, do: does === 'walk' ? 'stand' : does, face, mood, hold: named(hold, 'hold'), carry: named(carry, 'carry'), top, seat, pair, partner, taller };
+})]));
+for (const [who, all] of Object.entries(stage)) for (const t of Object.keys(all)) if (!s.tracks[who]?.some((e) => e.t === t)) missing.push(`stage: nothing happens to ${who} at ${t}`);
+for (const k of ['hold', 'carry']) if (loose[k]) missing.push(`${loose[k]} things to ${k} that nobody has made`);
+const play = { title: s.title, apartments, people, spots, tracks, states: s.states, lines: s.lines, sounds: s.sounds.map(({ t, where, what, caption }) => ({ t, where, what, caption })), ...(s.melody ? { melody: s.melody } : {}), ...(s.opening ? { opening: s.opening } : {}), options, ending, hints };
 
 const { problems } = createSim(play);
+for (const [who, list] of Object.entries(tracks)) for (const e of list) if (e.do && !POSES[e.do]) problems.push(`${who} at ${e.t}: nobody knows how to "${e.do}"`);
 console.log(`${apartments.length} apartments, ${Object.keys(people).length} people, ${s.lines.length} captions, ${s.sounds.length} sounds`);
 if (missing.length) console.log(`STILL BORROWED OR MISSING (${missing.length})\n  ${missing.join('\n  ')}`);
 if (problems.length) console.log(`PROBLEMS (${problems.length})\n  ${problems.join('\n  ')}`);

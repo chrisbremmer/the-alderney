@@ -24,34 +24,39 @@ const plain = (color, grid = 0) => new THREE.ShaderMaterial({ uniforms: { c: { v
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), plain('#5a4a40', 1)); scene.add(floor);
 const set = new THREE.Group(); scene.add(set);
 const slab = (w, d, h, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), plain('#6b5a4d')); m.position.set(x, y, z - h / 2); set.add(m); };
-function furnish(name) {
+// A wall that would hide everything is only a skirting board seen from behind.
+function furnish(name, from) {
   set.clear(); const s = SURFACES?.[name]; if (!s) return;
   if (s.seat) slab(0.55, 0.5, 0.06, 0, 0.1, s.seat);
   if (s.top) slab(1.1, 0.55, 0.03, 0, s.near - 0.275, s.top);
-  if (s.wall) slab(0.9, 0.02, 2.1, 0, s.wall - 0.01, 2.1);
+  if (s.wall) slab(0.9, 0.02, from < s.wall ? 0.08 : 2.1, 0, s.wall - 0.01, from < s.wall ? 0.08 : 2.1);
   if (s.bed) slab(2, 0.8, 0.2, 0.3, 0.05, s.bed);
 }
-let who; const held = new Map();
-window.enter = async (name) => { who = await loadPerson('/people', name); scene.add(who.mesh); return who.info.bones.length; };
+// Two of them, for what takes two.
+let cast;
+window.enter = async (name) => {
+  cast = await Promise.all([0, 1].map(async () => props.giveJoints(await loadPerson('/people', name)))); cast.forEach((p) => scene.add(p.mesh));
+  return cast[0].info.bones.length;
+};
 
 const VIEWS = { front: [0.35, -1], side: [-1, -0.12], left: [1, -0.25], back: [0.4, 1] };
-// cells: { pose, t, options, view, look: [x, y, z], span, props, to, k, label }
+// cells: { pose, t, options, view, look: [x, y, z], span, to, k, label, at, turn, bare, other: { pose, t, options, at, turn } }
 window.draw = (cells, { cols = 6, w = 240, h = 360, test = 0 } = {}) => {
   sheet.width = cols * w; sheet.height = Math.ceil(cells.length / cols) * h; renderer.setSize(w, h, false); post.size(w, h);
   ink.font = '12px sans-serif';
   cells.forEach((c, i) => {
-    const angles = c.angles ?? (c.to ? blend(POSES[c.pose](c.t ?? 0, c.options), POSES[c.to](c.t ?? 0, c.options), c.k) : POSES[c.pose](c.t ?? 0, c.options));
-    who.pose(angles, c.at ?? [0, 0, 0], c.turn ?? 0); who.uniforms.test.value = test; furnish(c.bare ? null : c.pose);
     const look = V(...(c.look ?? [0, 0, 0.86])), dir = V(...(VIEWS[c.view] ?? c.view ?? VIEWS.front), c.above ?? 0.12).normalize(), span = c.span ?? 1.95, fov = 24;
     const cam = new THREE.PerspectiveCamera(fov, w / h, 0.05, 40); cam.up.set(0, 0, 1);
     cam.position.copy(look).addScaledVector(dir, span / 2 / Math.tan((fov * Math.PI) / 360)); cam.lookAt(look);
-    lightPerson(who, LAMPS, {}, GLOW, open); who.uniforms.viewer.value.copy(cam.position);
-    for (const m of held.values()) m.visible = false;
-    for (const n of c.props ?? props.PROPS_FOR?.[c.pose] ?? []) {
-      if (!held.has(n)) held.set(n, props.makeProp(n));
-      props.holdProp(held.get(n), who, c.pose, c.t ?? 0).visible = true;
-    }
-    who.selfShadow(renderer, LAMPS, {});
+    furnish(c.bare ? null : c.pose, cam.position.y);
+    [c, c.other].forEach((one, j) => {
+      const who = cast[j]; who.mesh.visible = !!one; if (!one) return;
+      const t = one.t ?? c.t ?? 0, a = POSES[one.pose](t, one.options), angles = one.to ? blend(a, POSES[one.to](t, one.options), one.k) : a;
+      who.pose(angles, one.at ?? [0, 0, 0], one.turn ?? 0); who.uniforms.test.value = test;
+      props.handProps(who, one.pose, t, one.options);
+      lightPerson(who, LAMPS, {}, GLOW, open); who.uniforms.viewer.value.copy(cam.position);
+    });
+    cast.forEach((who) => who.mesh.visible && who.selfShadow(renderer, LAMPS, {}));
     post.render(scene, cam, 1); ink.drawImage(renderer.domElement, (i % cols) * w, Math.floor(i / cols) * h);
     ink.fillStyle = '#ddd'; ink.fillText(c.label ?? `${c.pose} ${(c.t ?? 0).toFixed(1)}`, (i % cols) * w + 6, Math.floor(i / cols) * h + 16);
   });
