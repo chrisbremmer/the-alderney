@@ -3,7 +3,9 @@
 //   dist-offline/The Alderney.html   one file that needs no server or network
 import fs from 'node:fs';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
+import { personal } from './makers.mjs';
 
 const root = path.resolve(import.meta.dirname, '..'), p = (...x) => path.join(root, ...x), storyFile = path.resolve(root, process.argv[2] ?? 'private/play.json');
 const story = JSON.parse(fs.readFileSync(storyFile, 'utf8'));
@@ -17,6 +19,12 @@ layers('rooms/street'); if (fs.existsSync(p('rooms/street-tall/room.json'))) lay
 for (const id of new Set(story.apartments.map((a) => a.plate ?? a.id))) for (const d of [`rooms/${id}`, `rooms/${id}/far`]) layers(d, ['lamps.json', 'reach.bin']);
 for (const n of new Set(Object.entries(story.people).map(([k, v]) => v.model ?? k))) take('people', ['', '-far'].flatMap((x) => [`${n}${x}.json`, `${n}${x}.bin`]));
 
+// "Who built this?" keeps its records and pictures in private/ until they ship
+if (fs.existsSync(p('private/makers.json'))) {
+  const made = fs.readFileSync(p('private/makers.json'), 'utf8'); if (personal(made).length) throw new Error('private/makers.json holds something personal');
+  files.push('makers.json', ...JSON.parse(made).rooms.flatMap((r) => [r.first?.src, r.last?.src]).filter(Boolean));
+}
+
 const bundle = async (entry) => (await build({ entryPoints: [p(entry)], bundle: true, minify: true, write: false, format: 'iife', loader: { '.css': 'text' }, logLevel: 'error' })).outputFiles[0].text.replaceAll('</script', '<\\/script');
 const page = (js, data = '') => `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>The Alderney</title>
@@ -25,7 +33,7 @@ const page = (js, data = '') => `<!DOCTYPE html>
 <body>${data}<script>${js}</script></body></html>`;
 
 for (const d of ['dist', 'dist-offline']) { fs.rmSync(p(d), { recursive: true, force: true }); fs.mkdirSync(p(d), { recursive: true }); }
-const read = (f) => (f === 'story.json' ? Buffer.from(JSON.stringify(story)) : fs.readFileSync(p(f)));
+const read = (f) => (/^people.*bin$/.test(f) ? gzipSync(fs.readFileSync(p(f)), { level: 9 }) : f === 'story.json' ? Buffer.from(JSON.stringify(story)) : fs.readFileSync(p(f.startsWith('makers') ? `private/${f}` : f)));
 let bytes = 0;
 for (const f of files) { const b = read(f); bytes += b.length; fs.mkdirSync(path.dirname(p('dist', f)), { recursive: true }); fs.writeFileSync(p('dist', f), b); }
 fs.writeFileSync(p('dist/index.html'), page(await bundle('src/index.js')));

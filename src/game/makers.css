@@ -1,0 +1,41 @@
+#makers { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; padding: 0; border: 0; margin: 0; color: var(--ink); background: #070a11; font: 18px/1.5 var(--serif); overflow: auto; overscroll-behavior: contain; touch-action: pan-y; user-select: text; -webkit-user-select: text; scrollbar-color: rgba(243, 233, 216, .25) transparent; }
+#makers::backdrop { background: #070a11; }
+#makers[open] { animation: makers-in .5s ease-out; } @keyframes makers-in { from { opacity: 0; } }
+#makers .top { position: sticky; top: 0; z-index: 2; max-width: 1300px; margin: 0 auto; padding: max(10px, env(safe-area-inset-top)) max(5vw, 20px) 18px; background: linear-gradient(#070a11 45%, transparent); pointer-events: none; }
+#makers .back { min-height: 44px; font-size: 18px; pointer-events: auto; } #makers .back:hover, #makers .run:hover, #makers .look:hover { color: var(--lamp); }
+#makers .in { max-width: 1300px; margin: 0 auto; padding: 0 max(5vw, 20px) 90px; }
+#makers h2 { font-weight: 400; font-size: clamp(32px, 4.4vw, 52px); line-height: 1.08; letter-spacing: -.01em; text-wrap: balance; } #makers h2.name { font-size: clamp(46px, 6.6vw, 92px); line-height: .98; letter-spacing: -.02em; }
+#makers h3 { font-weight: 400; font-size: 34px; line-height: 1.1; } #makers h3 small { font-size: 18px; color: var(--dim); margin-left: 12px; }
+#makers p { text-wrap: pretty; } #makers .lede { color: var(--dim); font-size: clamp(18px, 1.7vw, 21px); max-width: 62ch; margin-top: 16px; }
+#makers section { margin-top: clamp(72px, 11vh, 120px); } #makers section.night { margin-top: 34px; }
+
+#makers .stage { display: grid; grid-template: 'head house' auto 'tally house' 1fr / minmax(0, 1fr) minmax(0, 1.2fr); gap: 30px clamp(24px, 4vw, 56px); min-height: calc(100vh - 170px); }
+#makers .head { grid-area: head; } #makers .tally { grid-area: tally; align-self: end; }
+#makers canvas { position: static; inset: auto; height: auto; } #makers .house { grid-area: house; width: min(100%, calc((100vh - 130px) * var(--shape))); height: auto; margin-top: -40px; align-self: center; justify-self: end; -webkit-mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent), linear-gradient(transparent, #000 9%, #000 90%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent), linear-gradient(transparent, #000 9%, #000 90%, transparent); mask-composite: intersect; }
+#makers .count { font-size: 24px; line-height: 1; } #makers .count b { font-weight: 400; font-size: clamp(96px, 12.5vw, 176px); line-height: .8; letter-spacing: -.04em; font-variant-numeric: lining-nums tabular-nums; margin-right: 6px; }
+#makers .when { margin-top: 26px; font-variant-numeric: lining-nums tabular-nums; font-size: 21px; } #makers .now { color: var(--dim); min-height: 3em; max-width: 30ch; margin-top: 4px; }
+#makers .run { min-height: 44px; padding: 10px 22px; border: 1px solid rgba(243, 233, 216, .35); margin-top: 6px; min-width: 9.5em; }
+#makers .shifts { position: relative; margin-top: 34px; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; } #makers .shifts canvas { width: 100%; display: block; }
+#makers .shifts > i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); box-shadow: 0 0 14px var(--lamp); pointer-events: none; }
+#makers .key { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 12px; } #makers .key i { display: inline-block; width: 24px; height: 2px; vertical-align: middle; margin-right: 10px; }
+#makers .sum { color: var(--dim); max-width: 68ch; margin-top: 18px; }
+
+#makers .rooms article { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: clamp(22px, 3.4vw, 46px); align-items: start; padding-top: clamp(48px, 7vh, 76px); outline: none; scroll-margin: 70px; }
+#makers .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #makers figure img, #makers .unlit { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; background-color: #0d1422; }
+#makers .unlit { background: linear-gradient(#1a2436, #1a2436) 50% 0 / 3px 100% no-repeat, linear-gradient(#1a2436, #1a2436) 0 34% / 100% 3px no-repeat, linear-gradient(160deg, #111a2b, #0a0f1a 70%); }
+#makers figcaption { margin-top: 9px; font-size: 17px; } #makers figcaption small { font-size: 16px; color: var(--dim); margin-left: 9px; font-variant-numeric: lining-nums; }
+#makers .score { color: var(--dim); margin-top: 10px; } #makers .score b { font-weight: 400; font-size: 27px; color: var(--ink); font-variant-numeric: lining-nums; }
+#makers blockquote { margin-top: 12px; font-size: 21px; line-height: 1.36; text-wrap: pretty; hanging-punctuation: first; } #makers .says { margin-top: 12px; font-size: 21px; line-height: 1.36; } #makers .by, #makers .times { color: var(--dim); font-size: 17px; margin-top: 7px; } #makers .times { margin-top: 16px; }
+#makers .look { min-height: 44px; color: var(--dim); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+#makers .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 44px clamp(24px, 4vw, 56px); margin-top: 40px; } #makers .models { margin-top: 56px; font-size: 21px; } #makers .foot { color: var(--dim); font-size: 17px; margin-top: 72px; }
+
+#makers details { margin-top: 22px; border-top: 1px solid rgba(243, 233, 216, .16); padding-top: 14px; } #makers summary { cursor: pointer; font-size: 26px; min-height: 44px; } #makers summary small { color: var(--dim); font-size: 17px; margin-left: 14px; } #makers .line { max-width: 66ch; margin: 6px 0 4px; font-size: 20px; }
+#makers .marks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 20px 40px; margin: 12px 0 18px; } #makers .mark p, #makers .attack p { margin-top: 6px; } #makers h3.part { margin-top: 64px; font-size: 28px; } #makers .attack { margin-top: 20px; max-width: 72ch; } #makers li { margin: 8px 0; max-width: 70ch; color: var(--dim); } #makers ul { padding-left: 1.1em; }
+
+#credit { position: fixed; top: max(18px, env(safe-area-inset-top)); right: max(5vw, 20px); min-height: 44px; color: var(--dim); text-shadow: 0 1px 3px #000, 0 0 12px #000; } #credit:hover { color: var(--ink); } #book .credit { display: block; margin-top: 44px; min-height: 44px; color: var(--dim); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+@media (max-width: 860px) {
+  #makers .stage { grid-template: 'head' auto 'house' auto 'tally' auto / minmax(0, 1fr); gap: 18px; min-height: 0; } #makers .house { width: min(100%, calc(58vh * var(--shape))); margin: 0; justify-self: center; } #makers .rooms article { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  #makers .tally { display: grid; grid-template-columns: auto 1fr; gap: 0 18px; align-items: end; } #makers .count { grid-row: 1 / 3; font-size: 18px; } #makers .count b { display: block; font-size: 84px; } #makers .when { font-size: 18px; margin: 0; } #makers .now { min-height: 3em; margin: 0; } #makers .run { grid-column: 1 / -1; margin-top: 16px; }
+}
+@media (max-width: 520px) { #makers .pair { grid-template-columns: 1fr; gap: 16px; } #makers .pair figure:has(.unlit) { display: none; } #makers .when span { display: block; } }
+@media (prefers-reduced-motion: reduce) { #makers[open] { animation: none; } }

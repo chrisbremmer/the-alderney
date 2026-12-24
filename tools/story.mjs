@@ -22,7 +22,8 @@ for (const k of ['who', 'how', 'why']) {
   options[k] = sorted.map((text, i) => ({ id: `${k}${i}`, text }));
   ids[k] = new Map(sorted.map((text, i) => [text, `${k}${i}`])); answer[k] = ids[k].get(right);
 }
-const ending = await seal(answer, { reveal: s.reveal, after: s.epilogue });
+// The makers' notes that give things away (tools/makers.mjs) are locked in with it.
+const ending = await seal(answer, { reveal: s.reveal, after: { epilogue: s.epilogue, makers: fs.existsSync(p('private/makers-sealed.json')) ? read('private/makers-sealed.json') : undefined } });
 // One sealed box for every suspect, right or wrong, so the set of boxes says nothing either.
 const hints = [];
 for (const o of options.who) {
@@ -44,7 +45,10 @@ const apartments = s.apartments.map((a) => {
   const extra = built ? Object.keys(read(`rooms/${a.id}/room.json`).layers).filter((l) => l !== 'night' && !a.lights.some((x) => x.id === l)).map((id) => ({ id, mains: true })) : [];
   return { id: a.id, residents: a.residents, lights: [...a.lights.map(({ id, mains }) => ({ id, mains })), ...extra], ...(built ? {} : { plate: '3B' }) };
 });
-const people = Object.fromEntries(Object.entries(s.people).map(([k, v]) => { const ok = fs.existsSync(p(`people/${k}.json`)) && fs.existsSync(p(`people/${k}-far.json`)); if (!ok) missing.push(`${k}: figure`); return [k, { name: v.name, home: v.home, ...(v.age >= 66 ? { age: 'old' } : {}), ...(ok ? {} : { model: 'wren' }) }]; }));
+// Until someone has a figure of their own, whoever in the cast looks most like them stands in
+const DOUBLES = { tamsin: 'dancer', abel: 'clockmaker', rosalind: 'widow', pell: 'professor', jun: 'courier', gethin: 'porter', demir: 'grocer', leyla: 'teacher', sami: 'carpenter', bibi: 'schoolgirl', felix: 'violinist', colette: 'visitor', marisol: 'cook', iker: 'teenager', dot: 'grandmother', ruddock: 'bachelor', callum: 'watchman', beto: 'courier' };
+const double = (k) => (fs.existsSync(p(`people/${DOUBLES[k]}-far.json`)) ? DOUBLES[k] : 'wren');
+const people = Object.fromEntries(Object.entries(s.people).map(([k, v]) => { const ok = fs.existsSync(p(`people/${k}.json`)) && fs.existsSync(p(`people/${k}-far.json`)); if (!ok) missing.push(`${k}: figure`); return [k, { name: v.name, home: v.home, ...(v.age >= 66 ? { age: 'old' } : {}), ...(ok ? {} : { model: double(k) }) }]; }));
 // How each thing is acted: private/stage.json gives, for a person and a time, the pose, what is in their
 // hands there (hold) and on the way (carry), and how they walk. The story's own words for things stay behind.
 const stage = fs.existsSync(p('private/stage.json')) ? read('private/stage.json') : {}, loose = { hold: 0, carry: 0 };
@@ -55,7 +59,8 @@ const tracks = Object.fromEntries(Object.entries(s.tracks).map(([who, list]) => 
 })]));
 for (const [who, all] of Object.entries(stage)) for (const t of Object.keys(all)) if (!s.tracks[who]?.some((e) => e.t === t)) missing.push(`stage: nothing happens to ${who} at ${t}`);
 for (const k of ['hold', 'carry']) if (loose[k]) missing.push(`${loose[k]} things to ${k} that nobody has made`);
-const play = { title: s.title, apartments, people, spots, tracks, states: s.states, lines: s.lines, sounds: s.sounds.map(({ t, where, what, caption }) => ({ t, where, what, caption })), ...(s.melody ? { melody: s.melody } : {}), ...(s.opening ? { opening: s.opening } : {}), options, ending, hints };
+const foley = fs.existsSync(p('private/sounds.json')) ? read('private/sounds.json') : {}; // which sound each entry makes: see src/audio/score.js
+const play = { title: s.title, apartments, people, spots, tracks, states: s.states, lines: s.lines, sounds: s.sounds.map(({ t, where, what, caption }, i) => { const { sound, level, seconds } = foley[i] ?? {}; return { t, where, what, caption, sound, level, seconds }; }), ...(s.melody ? { melody: s.melody } : {}), ...(s.opening ? { opening: s.opening } : {}), options, ending, hints };
 
 const { problems } = createSim(play);
 for (const [who, list] of Object.entries(tracks)) for (const e of list) if (e.do && !POSES[e.do]) problems.push(`${who} at ${e.t}: nobody knows how to "${e.do}"`);

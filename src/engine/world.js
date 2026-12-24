@@ -42,6 +42,7 @@ function makeFrame() {
   mesh.visible = false; return { mesh, uniforms };
 }
 
+const COLORS = { case: '#8a1420', 'case-open': '#8a1420' };
 const STAIR_GLOW = V(0.05, 0.04, 0.028), STREET_GLOW = V(0.03, 0.026, 0.03), NIGHT_GLOW = V(0.004, 0.006, 0.011);
 
 export async function createWorld({ canvas, sim, story, base = '.', tall = false, onProgress = () => {} }) {
@@ -129,11 +130,11 @@ export async function createWorld({ canvas, sim, story, base = '.', tall = false
   // The bright point of each torch, phone and candle, so a light can be spotted from across the street
   const sparks = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { px: { value: 1 } },
     vertexShader: 'attribute vec4 tint; uniform float px; varying vec3 c; void main() { c = tint.rgb; vec4 p = modelViewMatrix * vec4(position, 1.); p.z += .25; gl_Position = projectionMatrix * p; gl_PointSize = max(tint.a * px / -p.z, 3.); }',
-    fragmentShader: 'varying vec3 c; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(c * (exp(-d * d * 14.) + .12 * exp(-d * 4.)) * step(d, 1.), 1.); }' }));
+    fragmentShader: 'varying vec3 c; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(c * (exp(-d * d * 14.) + .1 * exp(-d * 4.)) * smoothstep(1., .3, d), 1.); }' }));
   sparks.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(48), 3)); sparks.geometry.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(64), 4)); sparks.frustumCulled = false; sparks.renderOrder = 8; scene.add(sparks);
   function spark(list) {
     const { position: q, tint } = sparks.geometry.attributes; list = list.slice(0, 16);
-    list.forEach(({ d, o }, i) => { const top = Math.max(...d.color), b = d.dir ? 7 : top > 1 ? 3 : 1.4; q.setXYZ(i, d.at[0] + o.x, d.at[1] + o.y, d.at[2] + o.z); tint.setXYZW(i, ...d.color.map((x) => (x / top) * b), d.dir ? 0.5 : 0.22); });
+    list.forEach(({ d, o }, i) => { const top = Math.max(...d.color), b = d.dir ? 4.5 : top > 1 ? 3 : 1.4; q.setXYZ(i, d.at[0] + o.x, d.at[1] + o.y, d.at[2] + o.z); tint.setXYZW(i, ...d.color.map((x) => (x / top) * b), d.dir ? 0.5 : 0.22); });
     sparks.geometry.setDrawRange(0, list.length); q.needsUpdate = tint.needsUpdate = true; sparks.material.uniforms.px.value = (H * ratio) / (2 * Math.tan((camera.fov * Math.PI) / 360));
   }
 
@@ -165,7 +166,7 @@ export async function createWorld({ canvas, sim, story, base = '.', tall = false
       const o = inRoom ? originOf(a.zone) : V(0, 0, 0); Object.assign(a, act(sim, n, t));
       p.mesh.position.copy(o); p.uniforms.viewer.value.copy(camera.position).sub(o);
       p.pose(a.angles, [a.pos[0] - o.x, -a.pos[2], a.pos[1] - o.z], a.facing);
-      if (close) handProps(p, a.moving ? 'walk' : a.pose, a.moving ? t : a.phase, { ...a, props: a.holds.length ? a.holds : undefined });
+      if (close) handProps(p, a.moving ? 'walk' : a.pose, a.moving ? t : a.phase, { ...a, props: a.holds.length ? a.holds : undefined, colors: COLORS });
       seen.push([p, a, o]);
       const c = carried(a, p, t); if (c) { c.by = n; bright.push({ d: c, o }); } a.who = n; if (inRoom) { const u = used.get(a.zone); u.caps.push(...p.capsules()); if (c) u.lights.push(c); } else { outside.push(...p.capsules()); if (c) {
         beams.push(c);

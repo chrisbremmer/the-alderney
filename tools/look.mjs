@@ -18,7 +18,7 @@ const ok = await withPage(async (page, errors) => {
       let best = when; if (best == null) { let most = -1; for (let x = 600; x < 21000; x += 97) if (home(x) > most) { most = home(x); best = x; } }
       state.t = best; state.playing = false; enter(room); return best;
     }, [id, time ? clock(time) : null]);
-    await page.waitForFunction((room) => window.game.world.ready(room) && window.game.state.k === 1, id, { timeout: 40000 }); await page.waitForTimeout(1200);
+    await page.waitForFunction((room) => window.game.world.ready(room) && window.game.state.k === 1, id, { timeout: 40000 }).catch(() => { console.log(id, time ?? '', 'NEVER OPENED', String(errors[0] ?? 'and no error was reported').slice(0, 600)); }); await page.waitForTimeout(1200);
     await page.screenshot({ path: path.join(root, `shots/tmp/look-${id}${time ? `-${time.replaceAll(':', '')}` : ''}.png`) });
     console.log(id, 'at', Math.round(t), 's'); await page.evaluate(() => window.game.leave()); await page.waitForTimeout(400);
   }

@@ -43,6 +43,13 @@ float touch(vec3 p) { float o = 1.;
   for (int i = 0; i < ${CAPS}; i++) { if (i >= caps) break; vec3 a = capA[i].xyz, ab = capB[i].xyz - a;
     float k = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-4), 0., 1.), g = max(length(p - a - ab * k) - capA[i].w, 0.); o *= 1. - .5 * exp(-g * 11.); }
   return o; }
+vec3 put(vec2 p) { vec2 d = texture2D(depthMap, p).rg * 255.; float z = range.x + (d.r * 256. + d.g) / 65535. * (range.y - range.x); return (roomCam * vec4((p - .5) * 2. / focal * z, -z, 1.)).xyz; }
+// Which way a surface faces, from its neighbours a few pixels off, on whichever side carries on the same surface
+vec3 facing(vec3 w) {
+  vec2 e = 2.5 / vec2(textureSize(depthMap, 0)); vec3 a = put(u + vec2(e.x, 0.)) - w, b = w - put(u - vec2(e.x, 0.)), c = put(u + vec2(0., e.y)) - w, d = w - put(u - vec2(0., e.y));
+  float ab = dot(b, b) / (dot(a, a) + dot(b, b) + 1e-9), cd = dot(d, d) / (dot(c, c) + dot(d, d) + 1e-9);
+  return normalize(cross(mix(b, a, smoothstep(.2, .8, ab)), mix(d, c, smoothstep(.2, .8, cd))) + 1e-9);
+}
 void main() {
   vec2 dd = texture2D(depthMap, u).rg * 255.; float z = range.x + (dd.r * 256. + dd.g) / 65535. * (range.y - range.x);
   bool none = z > range.y * .9995; vec3 w = (roomCam * vec4((u - .5) * 2. / focal * z, -z, 1.)).xyz;
@@ -57,7 +64,7 @@ void main() {
   vec3 c = vec3(0.), s; float ao = caps > 0 ? touch(w) : 1.;
   ${Array.from({ length: n }, (_, i) => `s = texture2D(l${i}, u).rgb; c += s * s * gain[${i}]${lamps[i].length ? ` * (caps > 0 ? mix(.3, 1., (${lamps[i].map((l) => `shade(w, vec3(${l.at.map((v) => v.toFixed(3)).join(', ')})) * ${l.share.toFixed(3)}`).join(' + ')})) : 1.)` : ''};`).join('\n  ')}
   if (dyn > 0) { // torches, phones and candles light the real surface colours
-    vec3 al = texture2D(albedo, u).rgb, nrm = normalize(cross(dFdx(w), dFdy(w))); al *= al; if (dot(nrm, cameraPosition - (modelM * vec4(w, 1.)).xyz) < 0.) nrm = -nrm;
+    vec3 al = texture2D(albedo, u).rgb, nrm = facing(w); al *= al; if (dot(nrm, cameraPosition - (modelM * vec4(w, 1.)).xyz) < 0.) nrm = -nrm;
     for (int i = 0; i < ${DYN}; i++) { if (i >= dyn) break;
       ${street ? `// Light indoors stays indoors, and the same outside\n      bool inside = dynAt[i].y > -.35; if (inside != (w.y > -.35) || (inside && (abs(w.x - ${columnX('stairs').toFixed(3)}) > ${(STAIR_W / 2 + 0.05).toFixed(3)} || (w.z > 4.) != (dynAt[i].z > 4.)))) continue;` : ''} vec3 l = dynAt[i] - w; float q = dot(l, l); l /= sqrt(q);
       float cone = dynCone[i] > 0. ? smoothstep(dynCone[i], mix(dynCone[i], 1., .45), dot(-l, dynDir[i])) : 1.;

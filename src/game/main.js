@@ -1,4 +1,5 @@
 import css from './style.css';
+import makersCss from './makers.css';
 import { hearing } from '../audio/story.js';
 import { act, stepsAt } from '../engine/actor.js';
 import { aptOrigin } from '../engine/layout.js';
@@ -6,6 +7,7 @@ import { BLACKOUT, NIGHT, at, clockText } from '../engine/clock.js';
 import { createSim } from '../engine/sim.js';
 import { createWorld, mains } from '../engine/world.js';
 import { unseal } from './lock.js';
+import { openMakers } from './makers.js';
 import { STREET, momentsOf, rateAt } from './pace.js';
 
 const $ = (s) => document.querySelector(s), el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : k === 'class' ? (e.className = v) : e.setAttribute(k, v); e.append(...kids); return e; };
@@ -16,7 +18,7 @@ const ICONS = { pause: 'M8 5v14M16 5v14', play: 'M7 4l12 8-12 8z', loud: 'M4 9v6
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(`alderney.${k}`)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(`alderney.${k}`, JSON.stringify(v)); } catch { /* private window: play on without saving */ } } };
 
 export async function main({ base = '.', sound } = {}) {
-  document.head.append(el('style', {}, css));
+  document.head.append(el('style', {}, css + makersCss));
   const canvas = el('canvas', { tabindex: '0', 'aria-label': 'The Alderney, seen from the window opposite. Lit windows can be leaned into.' });
   const title = el('button', { id: 'title', class: 'fade', disabled: '' }, el('div', {}, el('h1', {}, 'The Alderney'), el('p', {}, 'Lighting the windows…')));
   const caption = el('div', { id: 'caption', 'aria-live': 'polite' }), where = el('div', { id: 'where', class: 'off' });
@@ -37,8 +39,8 @@ export async function main({ base = '.', sound } = {}) {
   const playB = el('button', { 'aria-label': 'Pause', onclick: () => { s.playing = !s.playing; tools(); } }), soundB = el('button', { 'aria-label': 'Sound', onclick: () => { s.mute = !s.mute; ears?.setVolume(s.mute ? 0 : 1); tools(); } }), bookB = el('button', { onclick: () => openBook() });
   const bar = el('div', { id: 'bar', class: 'fade off' }, clock, track, el('div', { id: 'tools' }, playB, soundB, bookB));
   const back = el('button', { onclick: () => leave() }, '← Street'), nameEl = el('span'), pinB = el('button', { onclick: () => pin() }, 'Pin this moment');
-  const lean = el('div', { id: 'lean', class: 'fade off' }, back, nameEl, pinB), skip = el('button', { id: 'skip', class: 'fade off', onclick: () => endIntro() }, 'Skip');
-  document.body.append(bar, lean, skip);
+  const lean = el('div', { id: 'lean', class: 'fade off' }, back, nameEl, pinB), skip = el('button', { id: 'skip', class: 'fade off', onclick: () => endIntro() }, 'Skip'), credit = el('button', { id: 'credit', class: 'fade off', onclick: () => credits() }, 'Who built this?');
+  document.body.append(bar, lean, credit, skip);
   for (let h = 7; h < 12; h++) track.append(el('span', { class: 'hour', style: `left:${((h - 6) / 6) * 100}%` }, String(h)));
   track.append(el('div', { class: 'dark', title: 'The power cut', style: `left:${(BLACKOUT.from / NIGHT) * 100}%;width:${((BLACKOUT.to - BLACKOUT.from) / NIGHT) * 100}%` }), marks, knob);
   function tools() {
@@ -55,8 +57,8 @@ export async function main({ base = '.', sound } = {}) {
     const talk = sim.speaking(s.t).at(-1)?.who, p = here.find((x) => x.who === talk) ?? here.reduce((a, b) => (b.since > a.since ? b : a)), x = p.pos[0] - aptOrigin(s.id)[0];
     if (Math.abs(x - (s.centre ?? 0)) > 0.35) { s.centre = x; s.depth = -p.pos[2]; } return world.panTo(s.id, s.centre ?? 0, s.depth ?? 2.5);
   }
-  function enter(id) { if (s.id === id && s.goal) return; s.id = id; s.goal = 1; s.panned = false; s.centre = 0; s.pan = follow(); nameEl.textContent = `${id}  ${names(id)}`; lean.classList.remove('off'); where.classList.add('off'); tools(); }
-  function leave() { s.goal = 0; lean.classList.add('off'); setTimeout(tools, 900); }
+  function enter(id) { if (s.id === id && s.goal) return; s.id = id; s.goal = 1; s.panned = false; s.centre = 0; s.pan = follow(); nameEl.textContent = `${id}  ${names(id)}`; lean.classList.remove('off'); credit.classList.add('off'); where.classList.add('off'); tools(); }
+  function leave() { s.goal = 0; lean.classList.add('off'); credit.classList.remove('off'); setTimeout(tools, 900); }
   function pin() {
     if (!s.id || s.pins.length >= 24) return;
     world.draw(view()); const c = el('canvas', { width: 320, height: 200 }), W = canvas.width, H = canvas.height, w = Math.min(W, H * 1.6), h = w / 1.6;
@@ -83,10 +85,17 @@ export async function main({ base = '.', sound } = {}) {
     });
     const pins = s.pins.map((p) => el('figure', {}, el('img', { src: p.img, alt: `${p.id} at ${clockText(p.t)}`, onclick: () => { closeBook(); s.t = p.t; enter(p.id); } }), el('figcaption', {}, `${p.id}, ${clockText(p.t)}`, el('small', {}, p.text), el('button', { class: 'drop', onclick: (e) => { s.pins = s.pins.filter((x) => x !== p); store.set('pins', s.pins); e.target.closest('figure').remove(); tools(); ready(); } }, 'Remove'))));
     book = el('div', { id: 'book', role: 'dialog', 'aria-label': 'Evidence' }, el('div', { class: 'in' }, el('h2', {}, 'Who took the violin?'),
-      el('p', {}, s.pins.length ? 'Select a picture to go back to that moment.' : 'Lean into a window and pin the moments that matter. You need three before you can name anyone.'), el('div', { class: 'pins' }, ...pins), group('who', 'Who'), group('how', 'How'), group('why', 'Why'), go, verdict), el('button', { class: 'close', onclick: () => closeBook() }, 'Close'));
+      el('p', {}, s.pins.length ? 'Select a picture to go back to that moment.' : 'Lean into a window and pin the moments that matter. You need three before you can name anyone.'), el('div', { class: 'pins' }, ...pins), group('who', 'Who'), group('how', 'How'), group('why', 'Why'), go, verdict, el('button', { class: 'credit', onclick: () => credits() }, 'Who built this?')), el('button', { class: 'close', onclick: () => closeBook() }, 'Close'));
     book.was = was; ready(); document.body.append(book); book.querySelector('.close').focus();
   }
   function closeBook() { s.playing = book?.was ?? true; book?.remove(); book = null; tools(); canvas.focus(); }
+
+  // --- who built this: the makers' own page. What they wrote about the mystery stays in the ending until it is solved ---
+  function credits() {
+    if (s.page) return; const was = s.playing; s.playing = false; ears?.cue('book');
+    const unlocked = async () => { const known = store.get('solved', null); s.after ??= known && (await unseal(known, story.ending))?.after; return s.after?.makers; };
+    s.page = openMakers({ base, canvas, world, story, calm, from: book ? 'Evidence' : s.goal ? 'Window' : 'Street', unlocked, look: (id) => { if (book) closeBook(); enter(id); }, onclose: () => { s.page = null; if (!book) s.playing = was; tools(); } });
+  }
 
   // --- scenes that play themselves: the opening and the reveal ---
   function* opening() {
@@ -97,9 +106,9 @@ export async function main({ base = '.', sound } = {}) {
     yield { rewind: 0, over: calm ? 1.5 : 7.5 }; return null;
   }
   function run(gen, done) { const step = () => { const r = gen.next(); s.show = r.done ? null : { ...r.value, age: 0, from: s.t }; if (r.done) done?.(); }; s.advance = step; step(); }
-  function endIntro() { s.show = null; s.advance = null; s.t = 0; s.mode = 'play'; s.playing = true; store.set('seen', true); s.seen = true; skip.classList.add('off'); bar.classList.remove('off'); s.tip = 9; }
+  function endIntro() { s.show = null; s.advance = null; s.t = 0; s.mode = 'play'; s.playing = true; store.set('seen', true); s.seen = true; skip.classList.add('off'); bar.classList.remove('off'); credit.classList.remove('off'); s.tip = 9; }
   function reveal(end) {
-    s.mode = 'reveal'; bar.classList.add('off'); lean.classList.add('off');
+    s.mode = 'reveal'; s.after = end.after; bar.classList.add('off'); lean.classList.add('off'); credit.classList.add('off');
     run((function* () { for (const b of end.reveal) { const t = typeof b.t === 'number' ? b.t : at(b.t); s.t = t; if (/^\d/.test(b.where) && apt(b.where)) { s.id = b.where; s.goal = 1; } else s.goal = 0; yield { hold: Math.max(5, (b.shows ?? b.text).length * 0.075), rate: 1, say: b.text ?? b.shows }; } })(), () => { s.mode = 'play'; bar.classList.remove('off'); leave(); });
   }
   title.addEventListener('click', () => {
@@ -126,6 +135,7 @@ export async function main({ base = '.', sound } = {}) {
   track.addEventListener('pointermove', (e) => { if (s.scrub) seek(e); });
   for (const n of ['pointerup', 'pointercancel']) track.addEventListener(n, () => { s.scrub = false; });
   addEventListener('keydown', (e) => {
+    if (s.page) return;
     if (s.mode !== 'play') { if (e.key === 'Escape' && s.mode === 'intro') endIntro(); return; }
     if (book) { if (e.key === 'Escape') closeBook(); return; }
     const jump = { ArrowLeft: s.goal ? -5 : -60, ArrowRight: s.goal ? 5 : 60 }[e.key];
@@ -163,13 +173,14 @@ export async function main({ base = '.', sound } = {}) {
     s.rate = s.scrub ? clamp((s.t - (s.prev ?? s.t)) / Math.max(dt, 1e-3), -4000, 4000) : rate; s.prev = s.t;
     // Snow drifts at its own pace: faster as time hurries, upwards as it runs back
     s.flow += dt * (s.mode === 'title' ? 1 : clamp(s.rate, -12, 2.2) || (s.playing ? 1 : 0.12)); if (s.tip > 0) s.tip -= dt;
-    const v = view(); world.draw(v);
+    const v = view(); if (!s.page) world.draw(v);
     const [c, ap] = clockText(s.t).split(' '); if (clock.firstChild?.data !== c) { clock.replaceChildren(c, el('small', {}, ap)); track.setAttribute('aria-valuenow', String(Math.round(s.t))); track.setAttribute('aria-valuetext', `${c} ${ap}`); }
     knob.style.left = `${(s.t / NIGHT) * 100}%`;
     const words = say(), text = words.map((w) => w.textContent ?? w).join(''); if (text !== said) { said = text; caption.replaceChildren(...words); }
-    ears?.update({ t: s.t, rate: s.rate, focus: s.id, k: v.k, people: sim.everyone(s.t).map((p) => (p.moving ? { ...p, steps: (dt) => stepsAt(sim, p.who, s.t + dt) } : p)), lines: sim.speaking(s.t), ...heard(s.t) });
+    // A sound that goes wrong must never stop the picture
+    try { ears?.update({ t: s.t, rate: s.rate, focus: s.id, k: v.k, people: sim.everyone(s.t).map((p) => (p.moving ? { ...p, steps: (dt) => stepsAt(sim, p.who, s.t + dt) } : p)), lines: sim.speaking(s.t), ...heard(s.t) }); } catch (e) { if (!s.unheard) console.error(e); s.unheard = true; }
     // If the picture can't keep up, soften it rather than stutter
-    if (dt > 0.03 && s.mode !== 'title') { if (++slow > 45 && (s.sharp ?? 2) > 0.75) { s.sharp = Math.min(devicePixelRatio, s.sharp ?? 2) * 0.8; slow = 0; resize(); } } else slow = Math.max(0, slow - 1);
+    if (dt > 0.03 && s.mode !== 'title' && !s.page) { if (++slow > 45 && (s.sharp ?? 2) > 0.75) { s.sharp = Math.min(devicePixelRatio, s.sharp ?? 2) * 0.8; slow = 0; resize(); } } else slow = Math.max(0, slow - 1);
     if (!s.stop) requestAnimationFrame(frame);
   }
   title.disabled = false; note.textContent = 'Christmas Eve. Tap to look closer.'; title.focus({ preventScroll: true });

@@ -1,0 +1,44 @@
+{
+  "models": {
+    "2k": [
+      "painted_wooden_chair_01",
+      "wooden_table_02",
+      "painted_wooden_shelves",
+      "cardboard_box_01"
+    ],
+    "1k": [
+      "stationery_supplies",
+      "rubber_boots",
+      "rubber_duck_toy",
+      "long_life_food",
+      "pot_enamel_01",
+      "plastic_crate_01",
+      "dirty_football",
+      "folding_wooden_stool",
+      "bananas",
+      "wooden_spoon",
+      "book_encyclopedia_set_01",
+      "wall_clock",
+      "wooden_cutting_board",
+      "small_plastic_torch",
+      "brass_pan_01"
+    ]
+  },
+  "textures": {
+    "2k": [
+      "beige_wall_001",
+      "old_linoleum_flooring_01",
+      "cotton_jersey",
+      "caban",
+      "curly_teddy_natural",
+      "knitted_fleece",
+      "denim_fabric",
+      "gingham_check",
+      "rough_linen",
+      "ribbed_corduroy",
+      "plywood",
+      "terry_cloth",
+      "velour_velvet"
+    ]
+  }
+}

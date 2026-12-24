@@ -72,9 +72,12 @@ const depthFragment = 'varying vec3 vW; uniform vec3 eye; void main() { gl_FragC
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1), RAD = Math.PI / 180;
 
+// The published figures are gzipped, which makes them less than half the size
+const unpacked = (raw) => { const [a, b] = new Uint8Array(raw, 0, 2); return a === 0x1f && b === 0x8b ? new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw; };
+
 export async function loadPerson(base, name, kind = '') {
   name += kind;
-  const [info, bin] = await Promise.all([fetch(`${base}/${name}.json`).then((r) => r.json()), fetch(`${base}/${name}.bin`).then((r) => r.arrayBuffer())]);
+  const [info, bin] = await Promise.all([fetch(`${base}/${name}.json`).then((r) => r.json()), fetch(`${base}/${name}.bin`).then((r) => r.arrayBuffer()).then(unpacked)]);
   const n = info.vertices, g = new THREE.BufferGeometry();
   const i16 = new THREE.InterleavedBuffer(new Int16Array(bin, 0, n * 12), 12), i8 = new THREE.InterleavedBuffer(new Int8Array(bin, 0, n * 24), 24), u8 = new THREE.InterleavedBuffer(new Uint8Array(bin, 0, n * 24), 24);
   const attr = (b, size, at, norm = false) => new THREE.InterleavedBufferAttribute(b, size, at, norm);

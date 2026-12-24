@@ -21,7 +21,7 @@ export async function withPage(fn, { width = 1280, height = 800, scale = 1, dead
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch });
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
-    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('pageerror', (e) => errors.push(e.stack?.split('\n').slice(0, 3).join(' | ') ?? e.message));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     const late = new Promise((_, reject) => {
       timer = setTimeout(() => reject(new Error(`Browser check passed its ${deadline / 1000}s deadline`)), deadline);
