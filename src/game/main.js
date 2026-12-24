@@ -1,5 +1,6 @@
 import css from './style.css';
 import { act } from '../engine/actor.js';
+import { aptOrigin } from '../engine/layout.js';
 import { BLACKOUT, NIGHT, at, clockText } from '../engine/clock.js';
 import { createSim } from '../engine/sim.js';
 import { createWorld } from '../engine/world.js';
@@ -47,7 +48,13 @@ export async function main({ base = '.', sound } = {}) {
   tools();
 
   // --- moving around ---
-  function enter(id) { if (s.id === id && s.goal) return; s.id = id; s.goal = 1; s.pan = 0; nameEl.textContent = `${id}  ${names(id)}`; lean.classList.remove('off'); where.classList.add('off'); tools(); }
+  // On a narrow screen only part of a room fits, so the view drifts to whoever is speaking or moved last.
+  function follow() {
+    const here = Object.keys(story.people).map((n) => sim.person(n, s.t)).filter((p) => p.zone === s.id); if (!here.length) return s.pan;
+    const talk = sim.speaking(s.t).at(-1)?.who, p = here.find((x) => x.who === talk) ?? here.reduce((a, b) => (b.since > a.since ? b : a)), x = p.pos[0] - aptOrigin(s.id)[0];
+    if (Math.abs(x - (s.centre ?? 0)) > 0.35) { s.centre = x; s.depth = -p.pos[2]; } return world.panTo(s.id, s.centre ?? 0, s.depth ?? 2.5);
+  }
+  function enter(id) { if (s.id === id && s.goal) return; s.id = id; s.goal = 1; s.panned = false; s.centre = 0; s.pan = follow(); nameEl.textContent = `${id}  ${names(id)}`; lean.classList.remove('off'); where.classList.add('off'); tools(); }
   function leave() { s.goal = 0; lean.classList.add('off'); setTimeout(tools, 900); }
   function pin() {
     if (!s.id || s.pins.length >= 24) return;
@@ -102,7 +109,7 @@ export async function main({ base = '.', sound } = {}) {
   // --- input ---
   addEventListener('pointermove', (e) => {
     s.aimSway = calm ? [0, 0] : [(e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1)];
-    if (s.drag?.pan) { s.pan = clamp(s.drag.pan0 - ((e.clientX - s.drag.x) / innerWidth) * 2.4, -1, 1); s.drag.moved ||= Math.abs(e.clientX - s.drag.x) > 6; }
+    if (s.drag?.pan) { s.pan = clamp(s.drag.pan0 - ((e.clientX - s.drag.x) / innerWidth) * 2.4, -1, 1); if (Math.abs(e.clientX - s.drag.x) > 6) s.drag.moved = s.panned = true; }
     if (s.mode === 'play' && s.goal === 0 && e.pointerType === 'mouse' && e.target === canvas) {
       const id = world.pick(e.clientX / innerWidth, e.clientY / innerHeight); canvas.style.cursor = id ? 'pointer' : 'default';
       if (id !== s.hover) { s.hover = id; if (id) { const f = world.frame(id); where.textContent = `${id}  ${names(id)}`; where.style.left = `${f.x * innerWidth}px`; where.style.top = `${f.y * innerHeight - 27}px`; } where.classList.toggle('off', !id); }
@@ -144,6 +151,7 @@ export async function main({ base = '.', sound } = {}) {
     const dt = Math.min(0.1, (now - last) / 1000 || 0), before = s.t; last = now;
     if (s.k !== s.goal) { s.k = clamp(s.k + (dt / (calm ? 0.25 : 1.7)) * Math.sign(s.goal - s.k), 0, 1); if (s.k === 0) s.id = null; }
     for (const i of [0, 1]) s.sway[i] += (s.aimSway[i] - s.sway[i]) * Math.min(1, dt * 2.6);
+    if (s.id && s.goal && !s.panned) s.pan += (follow() - s.pan) * Math.min(1, dt * (s.scrub ? 6 : 1.8));
     let rate = 0;
     if (s.show) {
       const w = s.show; w.age += dt; rate = w.rate ?? 1;

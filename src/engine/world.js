@@ -58,6 +58,11 @@ export async function createWorld({ canvas, sim, story, base = '.', tall = false
   function size(w, h, r) { W = w; H = h; ratio = r; renderer.setPixelRatio(r); renderer.setSize(w, h, false); post.size(Math.round(w * r), Math.round(h * r)); }
 
   // k: 0 across the street, 1 at the window. Distance shrinks by equal ratios, so the approach feels even.
+  // The pan that puts someone standing at x, y in a room in the middle of the screen
+  function panTo(id, x, y) {
+    const { at: c, fx, fy } = rooms.get(id).info.camera, wide = Math.min(1 / fy, H / W / fx) * (W / H), spare = Math.max(0, 1 / fx / wide - 1);
+    return spare < 0.02 ? 0 : clamp((x - c[0]) / (y - c[1]) / wide / spare, -1, 1);
+  }
   function aim(id, k, sway, pan) {
     const aspect = W / H, S = home.at, fit = (tan, wide) => Math.min(tan, wide / aspect);
     let tan = fit(home.tan, home.wide); const pos = S.clone(), look = home.look.clone();
@@ -71,7 +76,7 @@ export async function createWorld({ canvas, sim, story, base = '.', tall = false
     }
     camera.position.copy(pos); camera.fov = (Math.atan(tan) * 360) / Math.PI; camera.aspect = aspect; camera.near = mix(6, 0.6, k); camera.lookAt(look);
     const spare = id ? Math.max(0, (1 / rooms.get(id).info.camera.fx) / (tan * aspect) - 1) : 0;
-    if (pan && spare) camera.setViewOffset(W, H, clamp(pan, -1, 1) * spare * W * 0.5 * k, 0, W, H); else if (camera.view) camera.clearViewOffset();
+    if (pan && spare) camera.setViewOffset(W, H, clamp(pan, -1, 1) * spare * W * 0.5 * smooth((k - 0.55) / 0.45), 0, W, H); else if (camera.view) camera.clearViewOffset();
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   }
 
@@ -171,5 +176,5 @@ export async function createWorld({ canvas, sim, story, base = '.', tall = false
     return null;
   }
   const frame = (id) => { const o = originOf(id), a = V(o.x - 2.2, -0.5, o.z + 0.28).project(camera), b = V(o.x + 2.2, -0.5, o.z + 2.68).project(camera); return { x: (a.x + 1) / 2, y: (1 - b.y) / 2, w: (b.x - a.x) / 2, h: (b.y - a.y) / 2 }; };
-  return { draw, size, pick, frame, renderer, post, camera, rooms, cast, ids, ready: (id) => !!nearRooms.get(id)?.ready };
+  return { draw, size, pick, frame, panTo, renderer, post, camera, rooms, cast, ids, ready: (id) => !!nearRooms.get(id)?.ready };
 }

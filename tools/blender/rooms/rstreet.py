@@ -311,8 +311,8 @@ def ground_floor(stone, trim, bronze, pane, gold, iron, snow, dark, rng):
 
 def outside(snow, iron, rng):
     """Pavement, road, parked cars and lamps, under one continuous blanket of snow."""
-    nx, ny = 460, 230
-    xs, ys = np.linspace(-46, 46, nx), np.linspace(-26, -0.3, ny)
+    nx, ny = 460, 400
+    xs, ys = np.linspace(-46, 46, nx), np.linspace(-45, -0.3, ny)  # far enough towards us to fill a tall phone picture
     v = []
     for y in ys:
         for x in xs:
