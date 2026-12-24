@@ -25,6 +25,23 @@ export function mains(t) {
   const k = (t - to) / 1.6; return Math.sin(t * 57) > 0.9 - k * 2.2 ? 0.5 + k * 0.5 : 0.08;
 }
 
+// The painted frame round the window being looked through: the room lights its inner edges, the street its face.
+function makeFrame() {
+  const x = 2.2, z0 = 0.27, z1 = 2.7, box = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]].map((p) => new THREE.Vector2(...p));
+  const shape = new THREE.Shape(box(-x - 0.13, z0 - 0.13, x + 0.13, z1 + 0.13)); shape.holes.push(new THREE.Path(box(-x, z0, x, z1).reverse()));
+  const g = new THREE.ExtrudeGeometry(shape, { depth: 0.1, bevelThickness: 0.022, bevelSize: 0.022, bevelSegments: 4, steps: 1 }).rotateX(Math.PI / 2).translate(0, -0.54, 0);
+  const uniforms = { warm: { value: new THREE.Vector3() }, cool: { value: new THREE.Vector3() } };
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, side: THREE.DoubleSide,
+    vertexShader: 'varying vec3 n, p; void main() { n = normal; p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec3 n, p; uniform vec3 warm, cool; float h(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5); }
+      void main() {
+        vec3 m = normalize(n), in_ = normalize(vec3(0., 2.2, 1.5) - p); float grain = .94 + .12 * h(floor(abs(m.x) > .5 || abs(p.x) > 2.2 ? p.xz * vec2(420., 9.) : p.zx * vec2(420., 9.)));
+        vec3 c = vec3(.2, .15, .12) * grain * (warm * (.05 + 1.5 * max(dot(m, in_), 0.)) + cool * (.35 + .65 * max(dot(m, normalize(vec3(.2, -.8, .6))), 0.)));
+        gl_FragColor = vec4(c, 1.);
+      }` }));
+  mesh.visible = false; return { mesh, uniforms };
+}
+
 const STAIR_GLOW = V(0.05, 0.04, 0.028), STREET_GLOW = V(0.03, 0.026, 0.03), NIGHT_GLOW = V(0.004, 0.006, 0.011);
 
 export async function createWorld({ canvas, sim, story, base = '.', tall = false, onProgress = () => {} }) {
@@ -51,6 +68,7 @@ export async function createWorld({ canvas, sim, story, base = '.', tall = false
     if (map.size > keep) { const [k, old] = map.entries().next().value; map.delete(k); if (old.ready) { scene.remove(old.ready.mesh); old.ready.dispose(); } }
     return null;
   }
+  const casing = makeFrame(); scene.add(casing.mesh);
   const snow = makeSnow(tall ? 2600 : 5200); scene.add(snow.mesh);
   const white = new Uint8Array(4).fill(255), open = [0, 1].map(() => { const t = new THREE.Data3DTexture(white, 1, 1, 1); t.needsUpdate = true; return t; });
 
@@ -124,7 +142,7 @@ export async function createWorld({ canvas, sim, story, base = '.', tall = false
     const power = mains(t), lean = id ? smooth((k - 0.35) / 0.5) : 0;
     street.light({ moon: 0.42 + 0.58 * power, street: power, stairs: power, timers: power, rooms: power });
     const g = street.uniforms;
-    g.gap.value = lean; if (id) { const o = originOf(id); g.gapLow.value.set(o.x - 2.16, -1.2, o.z + 0.3); g.gapHigh.value.set(o.x + 2.16, 0.2, o.z + 2.66); }
+    g.gap.value = lean; if (id) { const o = originOf(id); g.gapLow.value.set(o.x - 2.24, -1.2, o.z + 0.23); g.gapHigh.value.set(o.x + 2.24, 0.2, o.z + 2.74); }
     const near = id && k > 0.02 ? want(nearRooms, id, () => addRoom(id, true), 3) : null;
     const used = new Map();
     for (const [rid, far] of rooms) {
@@ -132,6 +150,12 @@ export async function createWorld({ canvas, sim, story, base = '.', tall = false
       used.set(rid, { plate: best, caps: [], lights: [], levels: levelsFor(rid, t, power) }); best.light(used.get(rid).levels);
     }
     for (const [rid, slot] of nearRooms) if (slot.ready) slot.ready.mesh.visible = rid === id && slot.ready === near;
+    casing.mesh.visible = !!near;
+    if (near) {
+      casing.mesh.position.copy(originOf(id)); const w = casing.uniforms.warm.value.set(0, 0, 0), l = used.get(id).levels;
+      for (const n of near.names) if (near.glow[n]) w.addScaledVector(near.glow[n], (l[n] ?? 1) * 5);
+      casing.uniforms.cool.value.set(0.09, 0.12, 0.2).multiplyScalar(0.35 + 0.65 * power);
+    }
     const outside = [], beams = [], bright = [], seen = [];
     for (const n of who) {
       const a = sim.person(n, t), far = cast.get(n), inRoom = rooms.has(a.zone), hidden = ['corridor', 'away', 'roof', 'basement'].includes(a.zone) || (!inRoom && /^\d/.test(a.zone)) || (k > 0.95 && a.zone !== id);

@@ -51,8 +51,8 @@ void main() {
   if (none && abs(f.x) < 15.75 && f.z > 0. && f.z < 30.6) discard;
   if ((w.y > 14.) != (layer > .5)) discard;` : 'if (none) discard;'} vec4 clip = viewProj * vec4(w, 1.);
   if (any(lessThan(w, low)) || any(greaterThan(w, high))) discard;
-  // The window being looked through melts away
-  if (gap > 0. && all(greaterThan(w, gapLow)) && all(lessThan(w, gapHigh)) && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) < gap) discard;
+  // The window being looked through melts away, along a straight line on the face of the building
+  if (gap > 0. && all(greaterThan(vW, gapLow)) && all(lessThan(vW, gapHigh)) && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) < gap) discard;
   gl_FragDepth = clamp(clip.z / clip.w * .5 + .5, 0., 1.);
   vec3 c = vec3(0.), s; float ao = caps > 0 ? touch(w) : 1.;
   ${Array.from({ length: n }, (_, i) => `s = texture2D(l${i}, u).rgb; c += s * s * gain[${i}]${lamps[i].length ? ` * (caps > 0 ? mix(.3, 1., (${lamps[i].map((l) => `shade(w, vec3(${l.at.map((v) => v.toFixed(3)).join(', ')})) * ${l.share.toFixed(3)}`).join(' + ')})) : 1.)` : ''};`).join('\n  ')}

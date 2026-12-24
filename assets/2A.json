@@ -1,0 +1,36 @@
+{
+  "models": {
+    "2k": [
+      "sofa_02"
+    ],
+    "1k": [
+      "plastic_monobloc_chair_01",
+      "boombox",
+      "food_lime_01",
+      "brass_pot_01",
+      "brass_pan_01",
+      "plastic_crate_01",
+      "plastic_crate_02",
+      "cardboard_box_01",
+      "plastic_bottle_gallon",
+      "long_life_food",
+      "plastic_thermos",
+      "steel_frame_shelves_02",
+      "wicker_basket_01",
+      "wooden_spoon",
+      "yellow_onion",
+      "plastic_broom"
+    ]
+  },
+  "textures": {
+    "2k": [
+      "beige_wall_001",
+      "kitchen_wood",
+      "denim_fabric"
+    ],
+    "1k": [
+      "cotton_jersey",
+      "plywood"
+    ]
+  }
+}
